@@ -13,6 +13,14 @@ import { errorHandler, notFound } from "./middleware/errors.js";
 export const createApp = () => {
   const app = express();
   if (config.nodeEnv === "production") app.set("trust proxy", "loopback");
+  if (config.desktop && config.frontendUrl === "https://lamlaoleu.id.vn") {
+    app.use((req, res, next) => {
+      const host = req.hostname?.toLowerCase();
+      if (host === "www.lamlaoleu.id.vn" || (host === "lamlaoleu.id.vn" && !req.secure))
+        return res.redirect(308, config.frontendUrl + req.originalUrl);
+      next();
+    });
+  }
   app.disable("x-powered-by");
   app.use(
     cors({

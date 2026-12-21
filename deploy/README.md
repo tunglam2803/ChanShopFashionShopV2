@@ -1,3 +1,9 @@
+# Chạy lamlaoleu.id.vn trên máy Windows
+
+Sau khi thiết lập LocalDB, bản build và đường hầm Cloudflare có tên `chanshop-lamlaoleu`, dùng `npm run start:domain` ở thư mục gốc. Chạy bằng tài khoản Windows đã tạo đường hầm. Lệnh mở ChanShop tại 127.0.0.1:49366 rồi kết nối Cloudflare khi API sẵn sàng. Giữ máy bật và cửa sổ lệnh mở. Ctrl+C dừng hai tiến trình. Không chạy đồng thời với `npm run start:windows` do dùng chung cổng.
+
+Kiểm tra https://lamlaoleu.id.vn/health và https://lamlaoleu.id.vn/api/products. Máy chủ chuyển hướng www và HTTP về HTTPS của tên miền chính. Khóa trong thư mục .cloudflared của người dùng phải được giữ riêng. Lệnh không thay đổi webhook payOS.
+
 # Chạy trên máy Windows với ngrok
 
 Máy cần Node 24, SQL Server LocalDB MSSQLLocalDB, ODBC Driver 17, sqlcmd và ngrok đã cấu hình. Dùng cùng tài khoản Windows đã tạo ChanShopDev.

@@ -2,6 +2,7 @@
   "name": "chanshop-fashion-shop-v2",
   "private": true,
   "scripts": {
+    "start:domain": "node deploy/start-domain.mjs",
     "start:windows": "node deploy/start-windows.mjs",
     "setup": "npm ci --prefix ChanShopBE && npm ci --prefix ChanShop",
     "dev": "node dev.mjs",
