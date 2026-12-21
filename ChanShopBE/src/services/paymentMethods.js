@@ -86,7 +86,7 @@ export function recordPayment({
     if (
       prior.TransactionId ||
       (row.Status !== "Pending" &&
-        !(["MoMo", "ZaloPay"].includes(method) && row.Status === "Cancelled"))
+        !(["MoMo", "ZaloPay", "payOS"].includes(method) && row.Status === "Cancelled"))
     )
       throw new HttpError(409, "Đơn này đã xử lý hoặc đã hủy.");
     query.input("tx", sql.VarChar, tx).input("admin", sql.Int, adminId);

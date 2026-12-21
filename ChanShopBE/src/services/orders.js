@@ -60,6 +60,7 @@ export function checkout(
   receiver = null,
   gatewayMode = null,
   zaloAppId = null,
+  createPayOSLink = null,
 ) {
   const { values, items, requestKey } = parseOrder(body);
   return transact(async (request) => {
@@ -171,6 +172,19 @@ export function checkout(
         .query(`INSERT INTO OrderItems(OrderId,ProductId,Quantity,Size,PriceAtPurchase,ProductName)
                 VALUES(@oid,@pid,@qty,@size,@price,@name)`);
     }
+    if (method === "payOS") {
+      // Only expose the QR after the order, stock and link have all committed.
+      const link = await createPayOSLink(id, cents / 100);
+      await request()
+        .input("id", sql.Int, id)
+        .input("code", sql.BigInt, link.orderCode)
+        .input("link", sql.VarChar, link.paymentLinkId)
+        .input("url", sql.NVarChar, link.checkoutUrl)
+        .input("qr", sql.NVarChar, link.qrCode)
+        .input("expires", sql.DateTime2, link.expiresAt)
+        .query(`INSERT INTO PayOSOrders(OrderId,OrderCode,LinkId,CheckoutUrl,QrCode,ExpiresAt,NextQueryAt)
+          VALUES(@id,@code,@link,@url,@qr,@expires,DATEADD(second,10,SYSUTCDATETIME()))`);
+    }
     return id;
   });
 }
@@ -181,13 +195,17 @@ export async function listOrders(userId = null) {
     SELECT o.Id AS id,o.UserId AS userId,o.OrderDate AS orderDate,o.Status AS status,
       o.TotalAmount AS totalAmount,o.CustomerName AS customerName,o.CustomerEmail AS customerEmail,
       o.DeliveryAddress AS deliveryAddress,o.Phone AS phone,o.Note AS note,o.PaymentMethod AS paymentMethod,
-      z.ExpiresAt AS paymentExpiresAt,pay.GatewayMode AS gatewayMode,pay.Reference AS paymentReference,pay.PaidAt AS paidAt,pay.Receiver AS receiver,
+      COALESCE(z.ExpiresAt,po.ExpiresAt) AS paymentExpiresAt,
+      CASE WHEN @uid IS NOT NULL AND pay.PaidAt IS NULL AND o.Status='Pending' AND po.ExpiresAt>SYSUTCDATETIME() THEN po.QrCode END AS payosQr,
+      CASE WHEN @uid IS NOT NULL AND pay.PaidAt IS NULL AND o.Status='Pending' AND po.ExpiresAt>SYSUTCDATETIME() THEN po.CheckoutUrl END AS payosUrl,
+      pay.GatewayMode AS gatewayMode,pay.Reference AS paymentReference,pay.PaidAt AS paidAt,pay.Receiver AS receiver,
       CASE WHEN @uid IS NULL THEN pay.TransactionId END AS transactionId,
       i.ProductId AS productId,COALESCE(i.ProductName,p.Name) AS name,p.ImageUrl AS imageUrl,
       i.Size AS size,i.Quantity AS quantity,i.PriceAtPurchase AS priceAtPurchase
     FROM Orders o JOIN OrderItems i ON i.OrderId=o.Id JOIN Products p ON p.Id=i.ProductId
     LEFT JOIN OrderPayments pay ON pay.OrderId=o.Id
     LEFT JOIN ZaloPayOrders z ON z.OrderId=o.Id
+    LEFT JOIN PayOSOrders po ON po.OrderId=o.Id
     WHERE @uid IS NULL OR o.UserId=@uid ORDER BY o.Id DESC,i.Id`);
   const orders = new Map();
   for (const {

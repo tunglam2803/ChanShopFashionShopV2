@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID, createHmac } from "node:crypto";
 process.env.JWT_SIGNING_KEY = randomUUID() + randomUUID();
 Object.assign(process.env, {
+  PAYOS_CLIENT_ID: "",
   BANK_NAME: "Test",
   BANK_BIN: "970407",
   BANK_ACCOUNT: "00000000000000",
@@ -79,6 +80,13 @@ test("LocalDB checkout", { skip: !integration }, async () => {
 
     await initializeDatabase();
     await initializeDatabase();
+    await db.request()
+      .query(`INSERT INTO Products(Name,Description,Price,CategoryId,StockQuantity)
+      SELECT N'Áo thun basic',N'Test',250000,Id,20 FROM Categories WHERE Name=N'Áo Nam';
+      INSERT INTO Products(Name,Description,Price,CategoryId,StockQuantity)
+      SELECT N'Quần jeans slim fit',N'Test',590000,Id,20 FROM Categories WHERE Name=N'Quần Nam';
+      INSERT INTO Products(Name,Description,Price,CategoryId,StockQuantity)
+      SELECT N'Túi tote minimal',N'Test',320000,Id,20 FROM Categories WHERE Name=N'Phụ kiện';`);
     await db
       .request()
       .query(
@@ -186,6 +194,7 @@ test("LocalDB checkout", { skip: !integration }, async () => {
       );
     await paymentTests(api, stock);
     await testZaloPay(api, stock, db);
+    await testPayOS(api, stock, db);
     if (process.env.SHOP_BROWSER_TEST === "1")
       await browserTest(server.address().port);
   } catch (error) {
@@ -327,6 +336,7 @@ async function paymentTests(api, stock) {
     bank: true,
     momo: null,
     zalopay: null,
+    payos: false,
   });
   await api("payments/checkout", "POST", newOrder(), 1, 503);
   const bank = newOrder();
@@ -491,6 +501,7 @@ async function testZaloPay(api, stock, db) {
       bank: true,
       momo: null,
       zalopay: "sandbox",
+      payos: false,
     });
     const cart = newOrder();
     const first = await api(endpoint, "POST", cart);
@@ -628,5 +639,170 @@ async function browserWalletTest(page, origin) {
   } finally {
     process.env.ZALOPAY_MODE = "off";
     globalThis.fetch = saved;
+  }
+}
+
+async function testPayOS(api, stock, db) {
+  const { payosClient, reconcileDue } =
+    await import("../src/services/payos.js");
+  const original = globalThis.fetch;
+  const keys = ["PAYOS_CLIENT_ID", "PAYOS_API_KEY", "PAYOS_CHECKSUM_KEY"];
+  const saved = keys.map((k) => process.env[k]);
+  for (const k of keys) process.env[k] = randomUUID();
+  const client = payosClient();
+  const sign = (data) =>
+    client.crypto.createSignatureFromObj(data, process.env.PAYOS_CHECKSUM_KEY);
+  const before = await stock();
+  const checkout = () => ({
+    ...order,
+    requestKey: randomUUID(),
+    items: [{ ...order.items[0], quantity: 1 }],
+  });
+  let link,
+    created = 0,
+    fail = false;
+  const due = async () => {
+    await db
+      .request()
+      .query("UPDATE PayOSOrders SET NextQueryAt=SYSUTCDATETIME()");
+    await reconcileDue(payosClient());
+  };
+  try {
+    globalThis.fetch = async (url, opts) => {
+      url = String(url);
+      if (url.startsWith("http://127.0.0.1:")) return original(url, opts);
+      assert.ok(
+        url.startsWith("https://api-merchant.payos.vn/v2/payment-requests"),
+      );
+      let data;
+      if (opts.method === "POST" && !url.endsWith("/cancel")) {
+        const p = JSON.parse(opts.body);
+        assert.equal(p.amount, 250000);
+        assert.ok(Math.abs(p.expiredAt - Date.now() / 1000 - 900) < 5);
+        assert.ok(p.signature);
+        created++;
+        const id = randomUUID().replaceAll("-", "");
+        link = {
+          id,
+          orderCode: p.orderCode,
+          amount: p.amount,
+          amountPaid: 0,
+          amountRemaining: p.amount,
+          status: "PENDING",
+          transactions: [],
+        };
+        data = {
+          paymentLinkId: id,
+          amount: p.amount,
+          orderCode: p.orderCode,
+          currency: "VND",
+          status: "PENDING",
+          qrCode: "000201TEST",
+          checkoutUrl: "https://pay.payos.vn/web/" + id,
+        };
+      } else {
+        assert.ok(url.includes(link.id));
+        if (url.endsWith("/cancel")) link.status = "CANCELLED";
+        data = link;
+      }
+      return Response.json({
+        code: "00",
+        desc: "success",
+        data,
+        signature: fail ? "invalid" : await sign(data),
+      });
+    };
+    assert.equal((await api("payments/methods")).payos, true);
+    const body = checkout();
+    fail = true;
+    await api("payments/payos", "POST", body, 1, 502);
+    assert.equal(await stock(), before);
+    fail = false;
+    const first = await api("payments/payos", "POST", body);
+    assert.deepEqual(await api("payments/payos", "POST", body), first);
+    assert.equal(created, 2);
+    const read = async () => (await api("payments/orders")).data[0];
+    assert.equal((await read()).payosQr, "000201TEST");
+    const hook = "payments/payos/webhook";
+    const data = {
+      amount: 250000,
+      orderCode: link.orderCode,
+      paymentLinkId: link.id,
+      code: "00",
+      currency: "VND",
+      reference: "test",
+      transactionDateTime: "2026-01-01",
+      description: "CS",
+      accountNumber: "0000",
+      desc: "success",
+    };
+    const notify = async (payload, expected = 200) =>
+      api(
+        hook,
+        "POST",
+        {
+          code: "00",
+          success: true,
+          data: payload,
+          signature: await sign(payload),
+        },
+        1,
+        expected,
+      );
+    await api(
+      hook,
+      "POST",
+      { success: true, data, signature: "invalid" },
+      1,
+      400,
+    );
+    await notify({ ...data, amount: 5 }, 409);
+    await notify({ ...data, paymentLinkId: "other" }, 409);
+    await notify(data, 503);
+    assert.equal((await read()).paidAt, null);
+    const paid = () =>
+      Object.assign(link, {
+        status: "PAID",
+        amountPaid: 250000,
+        amountRemaining: 0,
+      });
+    paid();
+    await notify(data);
+    await notify(data);
+    assert.ok((await read()).paidAt);
+    assert.equal((await read()).payosQr, null);
+    await api(
+      "payments/orders/" + first.orderId + "/cancel",
+      "PUT",
+      {},
+      1,
+      409,
+    );
+    const second = await api("payments/payos", "POST", checkout());
+    await api(
+      "payments/orders/" + second.orderId + "/cancel",
+      "PUT",
+      {},
+      2,
+      404,
+    );
+    assert.equal(link.status, "PENDING");
+    await api("payments/orders/" + second.orderId + "/cancel", "PUT", {});
+    assert.equal(link.status, "CANCELLED");
+    await api("payments/payos", "POST", checkout());
+    link.status = "EXPIRED";
+    await due();
+    assert.equal((await read()).status, "Cancelled");
+    assert.equal(await stock(), before - 1);
+    await api("payments/payos", "POST", checkout());
+    paid();
+    await due();
+    assert.ok((await read()).paidAt);
+  } finally {
+    globalThis.fetch = original;
+    keys.forEach((k, i) => {
+      if (saved[i] === undefined) delete process.env[k];
+      else process.env[k] = saved[i];
+    });
   }
 }

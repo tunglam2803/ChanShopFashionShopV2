@@ -1,0 +1,11 @@
+{
+  "name": "chanshop-fashion-shop-v2",
+  "private": true,
+  "scripts": {
+    "start:windows": "node deploy/start-windows.mjs",
+    "setup": "npm ci --prefix ChanShopBE && npm ci --prefix ChanShop",
+    "dev": "node dev.mjs",
+    "build": "npm run build --prefix ChanShop",
+    "test": "npm run lint --prefix ChanShop && node --test ChanShop/src/utils/vietqr.test.js && npm test --prefix ChanShopBE"
+  }
+}

@@ -1,3 +1,4 @@
+import { startPayOS } from "./services/payos.js";
 import { startZaloReconciliation } from "./services/zalopay.js";
 import bcrypt from "bcryptjs";
 import { sql } from "./db.js";
@@ -37,16 +38,24 @@ const seedAdmin = async () => {
 };
 
 const start = async () => {
-  await initializeDatabase();
+  if (config.nodeEnv === "production") {
+    const pool = await getPool();
+    await pool.request().query("SELECT TOP 0 OrderId FROM dbo.PayOSOrders");
+  } else {
+    await initializeDatabase();
+  }
   await seedAdmin();
   const httpServer = createServer(createApp());
   const realtimeServer = createRealtimeServer(httpServer);
-  httpServer.listen(config.port, () => {
+  const host = config.nodeEnv === "production" ? "127.0.0.1" : undefined;
+  httpServer.listen(config.port, host, () => {
     console.log(`ChanShop API đang chạy tại http://localhost:${config.port}`);
   });
 
+  const payosTimer = startPayOS();
   const reconciliation = startZaloReconciliation();
   const shutdown = async () => {
+    clearInterval(payosTimer);
     clearInterval(reconciliation);
     realtimeServer.close();
     httpServer.close(async () => {

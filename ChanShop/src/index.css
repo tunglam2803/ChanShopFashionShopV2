@@ -44,3 +44,12 @@ button:disabled {
     @apply grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-7 gap-y-10;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .payos-success { animation: payment-confirmed 440ms ease-out; }
+  @keyframes payment-confirmed {
+    0% { transform: scale(.5); opacity: 0; }
+    65% { transform: scale(1.15); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+}

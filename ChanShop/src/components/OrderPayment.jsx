@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { Copy } from "lucide-react";
+import { Copy, CircleCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../api/axiosClient";
 import { money } from "../services/shop";
@@ -32,6 +32,68 @@ function CopyField({ label, value, display }) {
         <Copy size={16} />
       </button>
     </div>
+  );
+}
+
+function PayOSPayment({ order, admin, download, canvas }) {
+  const [now, setNow] = useState(Date.now);
+  const remaining = Math.max(
+    0,
+    Math.ceil((Date.parse(order.paymentExpiresAt) - now) / 1000),
+  );
+  const running = remaining > 0;
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+  if (!running)
+    return (
+      <p className="text-amber-800">
+        Mã payOS đã hết hạn. Vui lòng không chuyển thêm tiền. Đơn đang chờ đối
+        soát.
+      </p>
+    );
+  return (
+    <>
+      <div className="flex flex-wrap justify-between gap-2 font-bold">
+        <span>payOS · {money(order.totalAmount)}</span>
+        <span className="tabular-nums text-primary" role="timer">
+          Còn {String(Math.floor(remaining / 60)).padStart(2, "0")}:
+          {String(remaining % 60).padStart(2, "0")}
+        </span>
+      </div>
+      {!admin && order.payosQr && order.payosUrl && (
+        <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
+          <div className="w-full max-w-[220px] shrink-0 text-center">
+            <QRCodeCanvas
+              ref={canvas}
+              value={order.payosQr}
+              level="M"
+              marginSize={4}
+              size={540}
+              style={{ width: "100%", height: "auto" }}
+              aria-label={"QR payOS đơn " + order.id}
+            />
+            <button type="button" className="underline mt-2" onClick={download}>
+              Tải mã QR
+            </button>
+          </div>
+          <div className="space-y-4">
+            <p>
+              Quét mã bằng ứng dụng ngân hàng hoặc mở trang thanh toán payOS.
+              Kiểm tra người nhận và giữ nguyên số tiền, nội dung chuyển khoản.
+            </p>
+            <a className="action" href={order.payosUrl}>
+              Mở payOS
+            </a>
+          </div>
+        </div>
+      )}
+      <p className="text-detail" role="status">
+        Chờ xác nhận tự động. Nếu đã chuyển tiền, vui lòng không chuyển lại.
+      </p>
+    </>
   );
 }
 
@@ -104,7 +166,16 @@ export default function OrderPayment({ order: o, admin, refresh }) {
       )}
       {o.paidAt ? (
         <>
-          <b className="text-green-800">
+          <b
+            className="text-green-800 inline-flex items-center gap-2"
+            role="status"
+          >
+            {o.paymentMethod === "payOS" && (
+              <CircleCheck
+                className="payos-success shrink-0"
+                aria-hidden="true"
+              />
+            )}
             Đã thanh toán · {new Date(o.paidAt).toLocaleString("vi-VN")}
           </b>
           {o.transactionId && (
@@ -119,6 +190,13 @@ export default function OrderPayment({ order: o, admin, refresh }) {
         </>
       ) : o.status === "Cancelled" ? (
         <b>Đơn đã hủy. Vui lòng không chuyển tiền.</b>
+      ) : o.paymentMethod === "payOS" ? (
+        <PayOSPayment
+          order={o}
+          admin={admin}
+          download={downloadQR}
+          canvas={qrCanvas}
+        />
       ) : o.paymentMethod === "Bank" && bank ? (
         <>
           <b className="font-['Montserrat']">Chuyển khoản ngân hàng · VietQR</b>

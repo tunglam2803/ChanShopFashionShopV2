@@ -4,6 +4,8 @@ coverage/
 .env
 .env.*
 !.env.example
+!ChanShop/.env.production
+*.env
 *.local
 *.log
 *.sql.bak

@@ -1,3 +1,4 @@
+import { cancelOrder } from "../services/payos.js";
 import { Router } from "express";
 import { sql } from "../db.js";
 import { getPool } from "../db.js";
@@ -178,7 +179,8 @@ router.get(
 router.put(
   "/orders/:id/status",
   asyncHandler(async (req, res) => {
-    await changeStatus(Number(req.params.id), req.body?.status);
+    if (req.body?.status === "Cancelled") await cancelOrder(Number(req.params.id));
+    else await changeStatus(Number(req.params.id), req.body?.status);
     res.json({ success: true });
   }),
 );

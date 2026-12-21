@@ -1,0 +1,12 @@
+lamlaoleu.id.vn {
+    encode gzip
+    @backend path /api /api/* /socket.io /socket.io/* /images/* /health
+    handle @backend {
+        reverse_proxy 127.0.0.1:49266
+    }
+    handle {
+        root * /srv/chanshop/ChanShop/dist
+        try_files {path} /index.html
+        file_server
+    }
+}

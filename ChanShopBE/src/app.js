@@ -12,6 +12,7 @@ import { errorHandler, notFound } from "./middleware/errors.js";
 
 export const createApp = () => {
   const app = express();
+  if (config.nodeEnv === "production") app.set("trust proxy", "loopback");
   app.disable("x-powered-by");
   app.use(
     cors({
@@ -45,6 +46,12 @@ export const createApp = () => {
   app.use("/api/admin", adminRoutes);
   app.use("/api/inbox", inboxRoutes);
   app.get("/health", (req, res) => res.json({ status: "ok" }));
+  if (config.desktop) {
+    const dist = fileURLToPath(new URL("../../ChanShop/dist/", import.meta.url));
+    app.use(["/api", "/images", "/socket.io"], notFound);
+    app.use(express.static(dist, { index: false }));
+    app.get("/{*path}", (req, res) => res.sendFile("index.html", { root: dist }));
+  }
   app.use(notFound);
   app.use(errorHandler);
   return app;

@@ -1,3 +1,4 @@
+SET QUOTED_IDENTIFIER ON;
 IF OBJECT_ID(N'dbo.Roles', N'U') IS NULL
 BEGIN
   CREATE TABLE dbo.Roles (
@@ -210,4 +211,18 @@ BEGIN
     NextQueryAt DATETIME2 NOT NULL
   );
   CREATE INDEX IX_ZaloPayOrders_NextQueryAt ON dbo.ZaloPayOrders(NextQueryAt);
+END;
+
+IF OBJECT_ID(N'dbo.PayOSOrders',N'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.PayOSOrders (
+    OrderId INT PRIMARY KEY REFERENCES dbo.OrderPayments(OrderId),
+    OrderCode BIGINT NOT NULL UNIQUE,
+    LinkId VARCHAR(60) NOT NULL UNIQUE,
+    CheckoutUrl NVARCHAR(512) NOT NULL,
+    QrCode NVARCHAR(2048) NOT NULL,
+    ExpiresAt DATETIME2 NOT NULL,
+    NextQueryAt DATETIME2 NOT NULL
+  );
+  CREATE INDEX IX_PayOSOrders_NextQueryAt ON dbo.PayOSOrders(NextQueryAt);
 END;

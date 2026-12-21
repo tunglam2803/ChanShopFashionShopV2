@@ -79,7 +79,7 @@ export default function CartPage({ checkout = false }) {
         toast.error(message);
       else
         toast.success(
-          method === "bank"
+          method === "bank" || method === "payos"
             ? "Đã tạo đơn. Vui lòng chuyển khoản theo mã QR."
             : "Đặt hàng thành công",
         );
@@ -227,6 +227,12 @@ export default function CartPage({ checkout = false }) {
                       true,
                     ],
                     [
+                      "payos",
+                      "payOS · QR ngân hàng",
+                      "Quét mã trong 15 phút. Tự động xác nhận khi nhận đủ tiền.",
+                      methods.data?.payos,
+                    ],
+                    [
                       "bank",
                       "Chuyển khoản VietQR",
                       "Quét mã sau khi đặt đơn. Cửa hàng kiểm tra giao dịch.",
@@ -255,9 +261,7 @@ export default function CartPage({ checkout = false }) {
                       key={value}
                       className={
                         "flex items-start gap-3 rounded border p-3 text-sm " +
-                        (method === value
-                          ? "border-badge"
-                          : "border-edge") +
+                        (method === value ? "border-badge" : "border-edge") +
                         (enabled ? " cursor-pointer" : " text-secondary")
                       }
                     >
@@ -316,7 +320,7 @@ export default function CartPage({ checkout = false }) {
                 >
                   {busy
                     ? "Đang xử lý…"
-                    : method === "bank"
+                    : method === "bank" || method === "payos"
                       ? "Đặt hàng và nhận mã QR"
                       : method === "zalopay"
                         ? "Thanh toán với ZaloPay"

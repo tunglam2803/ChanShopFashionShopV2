@@ -127,3 +127,12 @@ node --test test/shop.test.js
 ```
 
 Để thử thêm luồng Chrome, cài playwright-core trong thư mục công cụ riêng, đặt NODE_PATH trỏ tới node_modules ở đó và đặt SHOP_BROWSER_TEST=1 cùng SHOP_LOCAL_TEST=1. Cần Chrome và các dependencies của ChanShop. Đặt SHOP_QR_TEST=1 và cài thêm jsqr, pngjs trong thư mục công cụ để đọc lại mã QR trên Chrome. Bài kiểm thử MoMo và ZaloPay mô phỏng API, không gửi giao dịch thật.
+
+## Thanh toán payOS
+
+- Dùng Node.js 20 trở lên. Cài phụ thuộc bằng `npm ci`, đặt `PAYOS_CLIENT_ID`, `PAYOS_API_KEY` và `PAYOS_CHECKSUM_KEY` trong `ChanShopBE/.env`. Để trống các biến này nếu muốn tắt payOS. Không đặt trong VITE_* hoặc đưa lên Git. Nếu khóa bị lộ, thay khóa trên kênh và cập nhật cấu hình.
+- Khởi động lại API để tạo bảng PayOSOrders. Cấu hình FRONTEND_URL trỏ tới cửa hàng. Đây là kênh thật. Khi khách chọn payOS và đặt đơn, backend tạo yêu cầu có hạn 15 phút. QR được lấy từ phản hồi có chữ ký. Khi tạo thất bại, giao dịch SQL được hoàn tác.
+- Đặt webhook trong kênh payOS sau khi API có HTTPS công khai. Đường dẫn nhận POST là `/api/payments/payos/webhook`. Không công khai toàn bộ máy phát triển để thử webhook. Xem [API](https://payos.vn/docs/api/) và [SDK Node.js](https://payos.vn/docs/sdks/back-end/node/).
+- Backend xác minh chữ ký thông báo, tra cứu lại liên kết, đối chiếu mã đơn, ID liên kết và số tiền. Quay lại trang đơn hàng không tự xác nhận thanh toán. Không cần webhook cho đối soát định kỳ khi chạy local. API phải đang chạy và có mạng. Mỗi đơn chờ được tra cứu khoảng 15 giây/lần, sau hạn khoảng 2 phút/lần trong tối đa một ngày.
+- Khi payOS xác nhận hủy hoặc hết hạn và chưa nhận tiền, hệ thống hủy đơn và hoàn kho. Số tiền lệch hoặc giao dịch chưa rõ cần kiểm tra trong dashboard payOS. Không tự hoàn tiền. PaidAt là trạng thái đã thu tiền, bước xác nhận giao hàng vẫn do admin thực hiện.
+- Kiểm thử mô phỏng trên PowerShell với SQL Server LocalDB bằng `$env:SHOP_LOCAL_TEST='1'; node --test test/shop.test.js`. Bài kiểm thử dùng cơ sở dữ liệu tạm và mô phỏng máy chủ payOS.

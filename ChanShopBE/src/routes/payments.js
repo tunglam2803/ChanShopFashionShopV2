@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authenticate, getUserId } from "../middleware/auth.js";
-import { checkout, changeStatus, listOrders } from "../services/orders.js";
+import { checkout, listOrders } from "../services/orders.js";
 
 import { bankReceiver, paymentFor } from "../services/paymentMethods.js";
 import {
@@ -11,7 +11,18 @@ import {
 
 import { zaloConfig, zaloLink, zaloCallback } from "../services/zalopay.js";
 
+import {
+  payosClient,
+  createLink,
+  receiveWebhook,
+  cancelOrder,
+} from "../services/payos.js";
+
 const router = Router();
+router.post("/payos/webhook", async (req, res) => {
+  await receiveWebhook(req.body, payosClient());
+  res.json({ success: true });
+});
 router.post("/zalopay/callback", async (req, res) => {
   res.json(await zaloCallback(req.body, zaloConfig()));
 });
@@ -23,9 +34,26 @@ router.use(authenticate);
 router.get("/methods", (req, res) => {
   res.json({
     bank: Boolean(bankReceiver()),
+    payos: Boolean(payosClient()),
     momo: momoConfig()?.mode ?? null,
     zalopay: zaloConfig()?.mode ?? null,
   });
+});
+
+router.post("/payos", async (req, res) => {
+  const client = payosClient();
+  if (!client)
+    return res.status(503).json({ message: "payOS chưa được cấu hình." });
+  const orderId = await checkout(
+    getUserId(req),
+    req.body ?? {},
+    "payOS",
+    null,
+    "production",
+    null,
+    (id, amount) => createLink(client, id, amount),
+  );
+  res.json({ orderId });
 });
 
 router.post("/bank", async (req, res) => {
@@ -108,7 +136,7 @@ router.get("/orders", async (req, res) =>
   res.json({ data: await listOrders(getUserId(req)) }),
 );
 router.put("/orders/:id/cancel", async (req, res) => {
-  await changeStatus(Number(req.params.id), "Cancelled", getUserId(req));
+  await cancelOrder(Number(req.params.id), getUserId(req));
   res.json({ success: true });
 });
 export default router;

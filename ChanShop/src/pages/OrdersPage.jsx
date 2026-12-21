@@ -66,27 +66,67 @@ export default function OrdersPage({ admin = false }) {
     if (!active) return;
     let checking = false;
     const ctrl = new AbortController();
-    const timer = setInterval(async () => {
-      if (document.hidden || checking) return;
-      checking = true;
-      try {
-        const payment = await api.get(
-          "/payments/orders/" + active.id + "/status",
-          { signal: ctrl.signal },
-        );
-        if (payment.paidAt || payment.status !== "Pending") retry();
-      } catch {
-        // The manual refresh remains available if the connection is interrupted.
-        clearInterval(timer);
-      } finally {
-        checking = false;
-      }
-    }, 10000);
+    const timer = setInterval(
+      async () => {
+        if (document.hidden || checking) return;
+        checking = true;
+        try {
+          const payment = await api.get(
+            "/payments/orders/" + active.id + "/status",
+            { signal: ctrl.signal },
+          );
+          if (payment.paidAt || payment.status !== "Pending") retry();
+        } catch {
+          // Retry after a temporary network interruption.
+        } finally {
+          checking = false;
+        }
+      },
+      active.paymentMethod === "payOS" ? 5000 : 10000,
+    );
     return () => {
       clearInterval(timer);
       ctrl.abort();
     };
   }, [active, retry]);
+  useEffect(() => {
+    const pending = data?.data.filter(
+      (o) =>
+        o.paymentMethod === "payOS" &&
+        !o.paidAt &&
+        o.status === "Pending" &&
+        o.id !== active?.id,
+    );
+    if (!pending?.length) return;
+    const ctrl = new AbortController();
+    let checking = false;
+    const timer = setInterval(async () => {
+      if (document.hidden || checking) return;
+      checking = true;
+      try {
+        const result = await api.get(
+          admin ? "/admin/orders" : "/payments/orders",
+          { signal: ctrl.signal },
+        );
+        if (
+          result.data.some(
+            (o) =>
+              (o.paidAt || o.status !== "Pending") &&
+              pending.some((item) => item.id === o.id),
+          )
+        )
+          retry();
+      } catch {
+        // Retry on the next interval after a connectivity interruption.
+      } finally {
+        checking = false;
+      }
+    }, 15000);
+    return () => {
+      clearInterval(timer);
+      ctrl.abort();
+    };
+  }, [active, data, admin, retry]);
   async function change(id, status) {
     const prepaid =
       status === "Cancelled" &&
