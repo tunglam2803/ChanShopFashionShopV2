@@ -1,0 +1,51 @@
+import express from "express";
+import cors from "cors";
+import { fileURLToPath } from "node:url";
+import { config } from "./config.js";
+import authRoutes from "./routes/auth.js";
+import productRoutes from "./routes/products.js";
+import cartRoutes from "./routes/cart.js";
+import paymentRoutes from "./routes/payments.js";
+import adminRoutes from "./routes/admin.js";
+import inboxRoutes from "./routes/inbox.js";
+import { errorHandler, notFound } from "./middleware/errors.js";
+
+export const createApp = () => {
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(
+    cors({
+      origin: [config.frontendUrl],
+      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Authorization", "Content-Type", "X-CSRF-TOKEN"],
+      credentials: true,
+    }),
+  );
+  app.use(express.json({ limit: "1mb" }));
+  app.use(express.urlencoded({ extended: false }));
+  app.use((req, res, next) => {
+    res.set({
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      "Cross-Origin-Opener-Policy": "same-origin",
+    });
+    next();
+  });
+
+  app.use(
+    "/images",
+    express.static(fileURLToPath(new URL("../wwwroot/images/", import.meta.url))),
+  );
+  app.use("/api/Auth", authRoutes);
+  app.use("/api/products", productRoutes);
+  app.use("/api/cart", cartRoutes);
+  app.use("/api/payments", paymentRoutes);
+  app.use("/api/admin", adminRoutes);
+  app.use("/api/inbox", inboxRoutes);
+  app.get("/health", (req, res) => res.json({ status: "ok" }));
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+};

@@ -1,0 +1,79 @@
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+:is(.auth-card, .admin-rail) .theme-toggle {
+  position: absolute;
+  top: 0.8rem;
+  right: 0.8rem;
+}
+.theme-toggle:hover {
+  background-color: var(--color-line);
+}
+
+/* Both palettes share the same layout and typography. */
+:root[data-theme="dark"] {
+  accent-color: var(--color-primary);
+  scrollbar-color: var(--color-control) var(--color-page);
+
+  & ::selection {
+    color: var(--color-on-primary);
+    background-color: var(--color-primary);
+  }
+
+  & :is(.shop-header nav [aria-current="page"], .shop-header a:hover,
+        .shop-header button:hover, .theme-toggle, .shop-footer a:hover,
+        .favorite-button[aria-pressed="true"], .favorite-button:hover,
+        .new-arrivals header a, [class*="PT_Mono"]) {
+    color: var(--color-primary);
+  }
+
+  & .collection-hero {
+    border-color: var(--color-line);
+  }
+
+  & .hero-dots {
+    filter: grayscale(1) sepia(1);
+  }
+
+  & :is(.product-card, .shop-footer, .shop-toast) {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  & .shop-footer .border-inset {
+    border-color: var(--color-line);
+  }
+
+  & :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select) {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+  }
+
+  & :is(input, textarea, select):is(:focus, :hover),
+  & .panel label.cursor-pointer:hover {
+    border-color: var(--color-primary);
+  }
+
+  & ::placeholder {
+    color: var(--color-muted);
+  }
+
+  & .panel label.border-badge,
+  & tbody tr:hover {
+    background-color: var(--color-chip);
+  }
+
+  & .size-active:hover {
+    background-color: var(--color-primary-hover);
+  }
+
+  & .crumbs .text-stonewash {
+    color: var(--color-muted);
+  }
+}

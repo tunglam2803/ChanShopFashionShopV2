@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@import "./theme.css";
+@import "./luxury.css";
+@custom-variant dark (&:where(.dark, .dark *));
+body {
+  color: var(--color-ink);
+  background: var(--color-page);
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+@layer components {
+  .wrap {
+    font-family: "Roboto";
+    @apply max-w-7xl mx-auto px-4 sm:px-8 py-10 md:py-16 min-h-[55vh];
+  }
+  .heading {
+    font-family: "Montserrat";
+    @apply font-black uppercase tracking-tight text-3xl md:text-4xl mb-7;
+  }
+  .cap {
+    @apply uppercase tracking-widest text-xs font-bold;
+  }
+  .field {
+    @apply block mt-2 w-full min-w-0 border border-field rounded bg-surface px-3 py-3 text-sm font-normal;
+  }
+  .action {
+    @apply inline-flex items-center justify-center gap-2 rounded bg-primary text-on-primary font-bold uppercase text-xs tracking-wider px-5 py-3.5 hover:bg-action-hover transition;
+  }
+  .panel {
+    @apply border border-edge p-5 sm:p-7 rounded-lg bg-surface;
+  }
+  .grid-shop {
+    @apply grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-7 gap-y-10;
+  }
+}
