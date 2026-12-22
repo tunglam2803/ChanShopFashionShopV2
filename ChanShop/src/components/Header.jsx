@@ -18,7 +18,7 @@ export default function Header() {
   const user = session();
   const count = useList("cart").reduce((n, i) => n + i.quantity, 0);
   return (
-    <header className="shop-header sticky top-0 z-50 bg-surface border-b border-edge font-['Roboto']">
+    <header className="shop-header sticky top-0 z-50 bg-surface border-b border-edge font-sans">
       <div className="header-inner max-w-7xl mx-auto px-4 h-16 flex items-center gap-2 sm:gap-5">
         <button
           className="lg:hidden"
@@ -30,7 +30,7 @@ export default function Header() {
         </button>
         <Link
           to="/"
-          className="wordmark font-['Montserrat'] text-2xl font-bold tracking-tight mr-auto"
+          className="wordmark font-display text-2xl font-bold tracking-tight mr-auto"
         >
           ChanShop
         </Link>

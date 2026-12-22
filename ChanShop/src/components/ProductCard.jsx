@@ -64,9 +64,9 @@ export default function ProductCard({ product }) {
         </div>
         <div className="flex flex-wrap justify-between gap-1 mt-4 text-xs">
           <span className="cap text-secondary">{product.category?.name}</span>
-          <b className="font-['PT_Mono'] text-[14px] font-bold">{money(product.price)}</b>
+          <b className="font-mono text-[14px] font-bold">{money(product.price)}</b>
         </div>
-        <h3 className="mt-2 mb-4 font-['Montserrat'] text-[14px] uppercase font-bold tracking-tight leading-snug break-words">
+        <h3 className="mt-2 mb-4 font-display text-[14px] uppercase font-bold tracking-tight leading-snug break-words">
           {product.name}
         </h3>
       </Link>

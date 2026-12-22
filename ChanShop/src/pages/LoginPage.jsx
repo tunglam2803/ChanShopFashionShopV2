@@ -50,7 +50,7 @@ export default function LoginPage() {
 
   return (
     <div
-      className="min-h-screen w-full bg-cover bg-center flex items-center justify-center p-4 font-['Roboto'] relative"
+      className="min-h-screen w-full bg-cover bg-center flex items-center justify-center p-4 font-sans relative"
       style={{ backgroundImage: "url('/backgr.jpg')" }}
     >
       <div className="absolute inset-0 bg-auth-veil backdrop-blur-[3px]"></div>
@@ -58,7 +58,7 @@ export default function LoginPage() {
       <div className="auth-card relative z-10 w-full max-w-85 bg-surface border border-line p-8 shadow-xl">
         <ThemeToggle />
         <header className="mb-8 text-center">
-          <h1 className="font-['Montserrat'] text-2xl font-bold tracking-tight text-ink uppercase">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink uppercase">
             Đăng nhập
           </h1>
           <div className="h-1 w-12 bg-primary mx-auto mt-2"></div>

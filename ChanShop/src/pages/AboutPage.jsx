@@ -2,13 +2,13 @@ import Header from "../components/Header";
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-page font-['Roboto']">
+    <div className="min-h-screen bg-page font-sans">
       <Header />
       
       <main className="max-w-4xl mx-auto py-24 px-6">
         {/* Header Section */}
         <div className="text-center mb-16">
-          <h1 className="font-['Montserrat'] text-[36px] font-bold uppercase tracking-tight text-ink mb-4">
+          <h1 className="font-display text-[36px] font-bold uppercase tracking-tight text-ink mb-4">
             About Us
           </h1>
           <p className="text-lg text-copy max-w-2xl mx-auto">
@@ -30,7 +30,7 @@ export default function AboutPage() {
           {/* Story Section */}
           <div className="grid md:grid-cols-2 gap-12 items-center mb-16">
             <div>
-              <h2 className="font-['Montserrat'] text-[24px] font-bold uppercase tracking-tight text-ink mb-6">
+              <h2 className="font-display text-[24px] font-bold uppercase tracking-tight text-ink mb-6">
                 Our Story
               </h2>
               <div className="space-y-4">
@@ -53,7 +53,7 @@ export default function AboutPage() {
                 />
               </div>
               <div className="absolute -bottom-6 -left-6 bg-surface p-4 shadow-lg rounded">
-                <p className="font-['Montserrat'] font-bold text-ink text-lg">Tú Sena</p>
+                <p className="font-display font-bold text-ink text-lg">Tú Sena</p>
                 <p className="text-sm text-secondary">Founder & Creative Director</p>
               </div>
             </div>
@@ -68,7 +68,7 @@ export default function AboutPage() {
 
           {/* Values Section */}
           <div>
-            <h2 className="font-['Montserrat'] text-[24px] font-bold uppercase tracking-tight text-ink mb-6">
+            <h2 className="font-display text-[24px] font-bold uppercase tracking-tight text-ink mb-6">
               Our Core Values
             </h2>
             

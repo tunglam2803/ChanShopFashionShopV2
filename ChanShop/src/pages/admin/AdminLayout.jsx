@@ -35,12 +35,12 @@ export default function AdminLayout() {
   ];
 
   return (
-    <div className="admin-shell min-h-screen bg-subtle font-['Roboto'] md:flex">
+    <div className="admin-shell min-h-screen bg-subtle font-sans md:flex">
       {/* Sidebar */}
       <aside className="admin-rail md:w-56 bg-rail text-rail-ink flex flex-col md:fixed md:h-full">
         <div className="relative px-6 py-6 border-b border-rail-edge">
           <ThemeToggle />
-          <p className="font-['Montserrat'] text-lg font-black uppercase tracking-tight">
+          <p className="font-display text-lg font-black uppercase tracking-tight">
             ChanShop
           </p>
           <p className="text-[10px] text-rail-subtle uppercase tracking-widest mt-0.5">

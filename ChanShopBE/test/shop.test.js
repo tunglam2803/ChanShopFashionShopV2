@@ -278,6 +278,23 @@ async function browserTest(port) {
       ["cod", "payos", "checkout"],
     );
     assert.equal(await page.locator("aside [data-payment-logo]").count(), 3);
+    for (const [selector, family] of [
+      ["header.shop-header", "Roboto Variable"],
+      ["main h1", "Montserrat Variable"],
+      ["aside .font-mono", "Roboto Mono Variable"],
+    ]) {
+      const typography = await page.locator(selector).first().evaluate(async element => {
+        const style = getComputedStyle(element);
+        const fonts = await document.fonts.load(
+          style.fontWeight + " 16px " + style.fontFamily,
+          "ĐẶT HÀNG · Nguyễn Thị Hương · 250.000 ₫",
+        );
+        await document.fonts.ready;
+        return { family: style.fontFamily, loaded: fonts.map(font => font.status) };
+      });
+      assert.ok(typography.family.includes(family), typography.family);
+      assert.ok(typography.loaded.length >= 2 && typography.loaded.every(s => s === "loaded"), family);
+    }
     await page.locator("aside [data-payment-logo] img").evaluateAll(images =>
       Promise.all(images.map(image => image.decode())),
     );

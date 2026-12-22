@@ -33,10 +33,10 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-subtle flex items-center justify-center px-4 font-['Roboto']">
+    <div className="min-h-screen bg-subtle flex items-center justify-center px-4 font-sans">
       <div className="auth-card relative w-full max-w-sm bg-surface border border-line p-8 shadow-sm">
         <ThemeToggle />
-        <h1 className="font-['Montserrat'] text-[22px] font-black uppercase tracking-tight text-ink text-center mb-2">
+        <h1 className="font-display text-[22px] font-black uppercase tracking-tight text-ink text-center mb-2">
           Admin Panel
         </h1>
         <p className="text-[11px] text-muted uppercase tracking-widest text-center mb-8">

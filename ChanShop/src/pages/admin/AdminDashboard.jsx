@@ -36,7 +36,7 @@ export default function AdminDashboard() {
 
   return (
     <div>
-      <h1 className="font-['Montserrat'] text-[24px] font-black uppercase tracking-tight text-ink mb-8">
+      <h1 className="font-display text-[24px] font-black uppercase tracking-tight text-ink mb-8">
         Tổng quan
       </h1>
 
@@ -54,7 +54,7 @@ export default function AdminDashboard() {
             <p className="text-[11px] text-muted uppercase tracking-widest font-bold mb-1">
               {label}
             </p>
-            <p className="font-['Montserrat'] text-xl break-words font-black text-ink">
+            <p className="font-display text-xl break-words font-black text-ink">
               {value}
             </p>
           </div>

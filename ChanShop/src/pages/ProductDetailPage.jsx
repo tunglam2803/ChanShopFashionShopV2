@@ -42,7 +42,7 @@ export default function ProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-page font-['Roboto'] text-body">
+      <div className="min-h-screen bg-page font-sans text-body">
         <Header />
         <div className="max-w-7xl mx-auto py-24 px-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
@@ -72,7 +72,7 @@ export default function ProductDetailPage() {
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-page font-['Roboto'] text-body">
+      <div className="min-h-screen bg-page font-sans text-body">
         <Header />
         <div className="max-w-7xl mx-auto py-24 px-6 text-center">
           <p className="text-muted mb-6">Sản phẩm không được tìm thấy</p>
@@ -88,7 +88,7 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-page font-['Roboto'] text-body">
+    <div className="min-h-screen bg-page font-sans text-body">
       <Header />
 
       {/* Breadcrumb */}
@@ -119,17 +119,17 @@ export default function ProductDetailPage() {
               <p className="text-[13px] text-muted uppercase tracking-widest font-bold mb-2">
                 {product.category.name}
               </p>
-              <h1 className="font-['Montserrat'] text-[40px] md:text-[48px] font-black uppercase tracking-tighter text-ink leading-[1.1] mb-4">
+              <h1 className="font-display text-[40px] md:text-[48px] font-black uppercase tracking-tighter text-ink leading-[1.2] mb-4">
                 {product.name}
               </h1>
-              <span className="text-[28px] font-['PT_Mono'] font-bold text-ink">
+              <span className="text-[28px] font-mono font-bold text-ink">
                 {money(product.price)}
               </span>
             </div>
 
             {/* Description */}
             <div className="space-y-3 border-t border-b border-line py-6">
-              <h3 className="font-['Montserrat'] text-[14px] font-bold uppercase tracking-widest text-ink">
+              <h3 className="font-display text-[14px] font-bold uppercase tracking-widest text-ink">
                 Mô Tả Sản Phẩm
               </h3>
               <p className="text-[14px] leading-relaxed text-muted whitespace-pre-line">
@@ -140,7 +140,7 @@ export default function ProductDetailPage() {
 
             {/* Size Selection */}
             <div className="space-y-3">
-              <label className="font-['Montserrat'] text-[14px] font-bold uppercase tracking-widest text-ink">
+              <label className="font-display text-[14px] font-bold uppercase tracking-widest text-ink">
                 Chọn Kích Cỡ
               </label>
               <div className="relative">
@@ -188,7 +188,7 @@ export default function ProductDetailPage() {
 
             {/* Quantity Selection */}
             <div className="space-y-3">
-              <label className="font-['Montserrat'] text-[14px] font-bold uppercase tracking-widest text-ink">
+              <label className="font-display text-[14px] font-bold uppercase tracking-widest text-ink">
                 Số Lượng
               </label>
               <div className="flex items-center gap-3 border border-line rounded w-fit">
@@ -215,7 +215,7 @@ export default function ProductDetailPage() {
             <button
               disabled={!product.stockQuantity}
               onClick={handleAddToCart}
-              className="w-full px-6 py-4 bg-primary text-on-primary font-['Montserrat'] font-bold uppercase text-[14px] tracking-widest rounded flex items-center justify-center gap-3 hover:bg-primary-hover transition-colors"
+              className="w-full px-6 py-4 bg-primary text-on-primary font-display font-bold uppercase text-[14px] tracking-widest rounded flex items-center justify-center gap-3 hover:bg-primary-hover transition-colors"
             >
               <ShoppingCart size={20} />
               {product.stockQuantity ? "Thêm vào giỏ hàng" : "Hết hàng"}

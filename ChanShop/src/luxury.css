@@ -29,7 +29,7 @@
   & :is(.shop-header nav [aria-current="page"], .shop-header a:hover,
         .shop-header button:hover, .theme-toggle, .shop-footer a:hover,
         .favorite-button[aria-pressed="true"], .favorite-button:hover,
-        .new-arrivals header a, [class*="PT_Mono"]) {
+        .new-arrivals header a, .font-mono) {
     color: var(--color-primary);
   }
 

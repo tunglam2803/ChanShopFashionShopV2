@@ -30,7 +30,7 @@ function CollectionBanner() {
         <span className="text-[10px] sm:text-xs uppercase tracking-[.2em]">
           Denim · 100% Cotton
         </span>
-        <h2 className="font-['Montserrat'] text-3xl sm:text-5xl lg:text-6xl leading-none font-bold tracking-tight mt-3">
+        <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl leading-none font-bold tracking-tight mt-3">
           Urban Stitch
         </h2>
         <span className="mt-6 sm:mt-9 pb-1 border-b text-xs sm:text-sm font-bold group-hover:opacity-80 transition-opacity">
@@ -69,7 +69,7 @@ export default function HomePage() {
     setPage(page + 1);
   }
   return (
-    <div className="min-h-screen bg-page font-['Roboto'] text-body selection:bg-primary selection:text-on-primary">
+    <div className="min-h-screen bg-page font-sans text-body selection:bg-primary selection:text-on-primary">
       <Header />
 
       {/* Hero Section với DotField làm Background phẳng */}
@@ -97,7 +97,7 @@ export default function HomePage() {
           <span className="edition text-[14px] font-bold uppercase tracking-[0.2em] text-muted mb-6 block">
             ChanShop Edition 2026
           </span>
-          <h1 className="font-['Montserrat'] text-[40px] md:text-[64px] font-black uppercase tracking-tighter text-ink leading-[1.1] mb-8">
+          <h1 className="font-display text-[40px] md:text-[64px] font-black uppercase tracking-tighter text-ink leading-[1.2] mb-8">
             Minimal Design <br className="hidden md:block" /> Maximum Style
           </h1>
           <Link
@@ -114,7 +114,7 @@ export default function HomePage() {
         <CollectionBanner />
         <header className="flex flex-col md:flex-row md:justify-between md:items-end mt-10 sm:mt-14 mb-8 border-b border-line pb-6 gap-4">
           <div>
-            <h2 className="font-['Montserrat'] text-[24px] md:text-[32px] font-black uppercase tracking-tight text-ink">
+            <h2 className="font-display text-[24px] md:text-[32px] font-black uppercase tracking-tight text-ink">
               Sản phẩm mới
             </h2>
             <p className="text-[14px] text-muted mt-2">

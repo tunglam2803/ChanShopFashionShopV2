@@ -117,7 +117,7 @@ export default function CartPage({ checkout = false }) {
             <div>
               {checkout && (
                 <section className="panel mb-6">
-                  <h2 className="cap mb-5 font-['Montserrat'] text-[16px] font-black">
+                  <h2 className="cap mb-5 font-display text-[16px] font-black">
                     Thông tin nhận hàng
                   </h2>
                   {profile.data ? (
@@ -147,10 +147,10 @@ export default function CartPage({ checkout = false }) {
                   </Link>
                   <div className="grow text-sm min-w-0">
                     <div className="flex justify-between flex-wrap gap-1">
-                      <b className="font-['Montserrat'] uppercase tracking-tight">
+                      <b className="font-display uppercase tracking-tight">
                         {line.name}
                       </b>
-                      <b className="font-['PT_Mono']">
+                      <b className="font-mono">
                         {money(line.price * line.quantity)}
                       </b>
                     </div>
@@ -201,23 +201,23 @@ export default function CartPage({ checkout = false }) {
               ))}
             </div>
             <aside className="panel space-y-5 lg:sticky lg:top-24">
-              <h2 className="cap font-['Montserrat'] text-[16px] font-black">
+              <h2 className="cap font-display text-[16px] font-black">
                 Tóm tắt đơn hàng
               </h2>
               <div className="flex justify-between text-sm">
                 Vận chuyển <span>Miễn phí</span>
               </div>
               <div className="flex justify-between border-t border-edge pt-5 font-bold">
-                <span className="font-['Montserrat'] font-black uppercase tracking-tight">
+                <span className="font-display font-black uppercase tracking-tight">
                   Tổng cộng
                 </span>
-                <span className="font-['PT_Mono'] text-[20px]">
+                <span className="font-mono text-[20px]">
                   {money(total)}
                 </span>
               </div>
               {checkout && (
                 <fieldset disabled={busy} className="space-y-2">
-                  <legend className="font-['Montserrat'] font-bold mb-3">
+                  <legend className="font-display font-bold mb-3">
                     Phương thức thanh toán
                   </legend>
                   {[

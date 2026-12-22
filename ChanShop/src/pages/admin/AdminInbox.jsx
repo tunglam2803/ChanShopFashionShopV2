@@ -11,7 +11,7 @@ export default function AdminInbox() {
     <div>
       <div className="mb-6">
         <p className="text-[11px] font-bold uppercase tracking-widest text-muted">Tin nhắn khách hàng</p>
-        <h1 className="font-['Montserrat'] text-[24px] font-black uppercase tracking-tight text-ink">Inbox</h1>
+        <h1 className="font-display text-[24px] font-black uppercase tracking-tight text-ink">Inbox</h1>
       </div>
 
       <div className="admin-chat flex h-[calc(100vh-170px)] min-h-0 overflow-hidden rounded-lg border border-line bg-surface">

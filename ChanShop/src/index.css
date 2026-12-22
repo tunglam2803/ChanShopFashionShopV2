@@ -1,6 +1,15 @@
 @import "tailwindcss";
+@import "@fontsource-variable/roboto";
+@import "@fontsource-variable/montserrat";
+@import "@fontsource-variable/roboto-mono";
 @import "./theme.css";
 @import "./luxury.css";
+@theme {
+  --font-sans: "Roboto Variable", "Segoe UI", Arial, sans-serif;
+  --font-display: "Montserrat Variable", "Roboto Variable", Arial, sans-serif;
+  --font-mono: "Roboto Mono Variable", ui-monospace, monospace;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 body {
   color: var(--color-ink);
@@ -21,12 +30,11 @@ button:disabled {
 }
 @layer components {
   .wrap {
-    font-family: "Roboto";
     @apply max-w-7xl mx-auto px-4 sm:px-8 py-10 md:py-16 min-h-[55vh];
   }
   .heading {
-    font-family: "Montserrat";
-    @apply font-black uppercase tracking-tight text-3xl md:text-4xl mb-7;
+    font-family: var(--font-display);
+    @apply font-black uppercase tracking-tight text-3xl md:text-4xl leading-tight mb-7;
   }
   .cap {
     @apply uppercase tracking-widest text-xs font-bold;

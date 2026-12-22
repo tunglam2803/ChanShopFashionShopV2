@@ -201,7 +201,7 @@ export default function OrdersPage({ admin = false }) {
                 <b>#{o.id}</b>
                 <span>{new Date(o.orderDate).toLocaleDateString("vi-VN")}</span>
                 <span className="mr-auto">{o.customerName}</span>
-                <b className="font-['PT_Mono']">{money(o.totalAmount)}</b>
+                <b className="font-mono">{money(o.totalAmount)}</b>
                 <span className="bg-chip px-3 py-2 rounded">
                   {labels[o.status] || o.status}
                 </span>
@@ -231,7 +231,7 @@ export default function OrdersPage({ admin = false }) {
                         {i.size} × {i.quantity}
                       </p>
                     </div>
-                    <b className="font-['PT_Mono']">
+                    <b className="font-mono">
                       {money(i.priceAtPurchase * i.quantity)}
                     </b>
                   </div>

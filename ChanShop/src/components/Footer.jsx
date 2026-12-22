@@ -3,12 +3,12 @@ import { Link } from "react-router-dom";
 
 export default function Footer() {
   return (
-    <footer className="shop-footer bg-page border-t border-divider pt-16 pb-8 font-['Roboto']">
+    <footer className="shop-footer bg-page border-t border-divider pt-16 pb-8 font-sans">
       <div className="max-w-6xl mx-auto px-6">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
           {/* Cột 1: Brand */}
           <div className="col-span-1 md:col-span-1">
-            <h2 className="font-['Montserrat'] text-2xl font-bold tracking-tighter text-ink mb-4">
+            <h2 className="font-display text-2xl font-bold tracking-tighter text-ink mb-4">
               CHAN<span className="font-light">SHOP</span>
             </h2>
             <p className="text-secondary text-sm leading-relaxed mb-6">
@@ -19,7 +19,7 @@ export default function Footer() {
 
           {/* Cột 2: Khám phá */}
           <div>
-            <h3 className="font-['Montserrat'] text-sm font-bold uppercase tracking-widest text-ink mb-6">
+            <h3 className="font-display text-sm font-bold uppercase tracking-widest text-ink mb-6">
               Khám phá
             </h3>
             <ul className="space-y-4 text-sm text-detail">
@@ -52,7 +52,7 @@ export default function Footer() {
 
           {/* Cột 3: Liên hệ (Lucide Icons) */}
           <div>
-            <h3 className="font-['Montserrat'] text-sm font-bold uppercase tracking-widest text-ink mb-6">
+            <h3 className="font-display text-sm font-bold uppercase tracking-widest text-ink mb-6">
               Liên hệ
             </h3>
             <ul className="space-y-4 text-sm text-detail">
@@ -92,7 +92,7 @@ export default function Footer() {
 
           {/* Cột 4: Social (React Icons - Fa6) */}
           <div>
-            <h3 className="font-['Montserrat'] text-sm font-bold uppercase tracking-widest text-ink mb-6">
+            <h3 className="font-display text-sm font-bold uppercase tracking-widest text-ink mb-6">
               Hỗ trợ
             </h3>
             <div className="grid gap-4 text-sm text-detail">

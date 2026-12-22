@@ -157,7 +157,7 @@ export default function AdminProducts() {
   return (
     <div>
       <div className="inventory-header flex items-center justify-between mb-8">
-        <h1 className="font-['Montserrat'] text-[24px] font-black uppercase tracking-tight text-ink">
+        <h1 className="font-display text-[24px] font-black uppercase tracking-tight text-ink">
           Sản phẩm
         </h1>
         <button
@@ -242,7 +242,7 @@ export default function AdminProducts() {
                     <td className="px-4 py-3 text-[12px] text-muted">
                       {p.category}
                     </td>
-                    <td className="px-4 py-3 font-['PT_Mono'] font-bold text-[13px] text-ink">
+                    <td className="px-4 py-3 font-mono font-bold text-[13px] text-ink">
                       {(p.price / 1000).toLocaleString()}K
                     </td>
                     <td className="px-4 py-3">
@@ -279,7 +279,7 @@ export default function AdminProducts() {
             className="bg-surface rounded-lg w-full max-w-md max-h-[calc(100vh-32px)] overflow-y-auto p-6 shadow-xl"
           >
             <div className="flex items-center justify-between mb-6">
-              <h2 className="font-['Montserrat'] text-[16px] font-black uppercase tracking-tight text-ink">
+              <h2 className="font-display text-[16px] font-black uppercase tracking-tight text-ink">
                 {editProduct ? "Sửa sản phẩm" : "Thêm sản phẩm"}
               </h2>
               <button
