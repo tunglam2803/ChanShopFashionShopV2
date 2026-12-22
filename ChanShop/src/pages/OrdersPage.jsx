@@ -1,3 +1,4 @@
+import PaymentLogo from "../components/PaymentLogo";
 import OrderPayment from "../components/OrderPayment";
 import { ReviewForm } from "../components/Reviews";
 import { useState, useEffect } from "react";
@@ -58,6 +59,7 @@ export default function OrdersPage({ admin = false }) {
     data?.data.find(
       (o) =>
         String(o.id) === target &&
+        ["payOS", "MoMo"].includes(o.paymentMethod) &&
         o.paymentReference &&
         !o.paidAt &&
         o.status === "Pending",
@@ -240,9 +242,10 @@ export default function OrdersPage({ admin = false }) {
                 <br />
                 {o.deliveryAddress}
                 <br />
-                {o.paymentMethod === "Bank"
-                  ? "Chuyển khoản"
-                  : o.paymentMethod}{" "}
+                <span className="inline-flex items-center gap-2 align-middle">
+                  <PaymentLogo method={o.paymentMethod} compact />
+                  {o.paymentMethod === "Bank" ? "Chuyển khoản (đơn cũ)" : o.paymentMethod}
+                </span>
                 {o.note && " · " + o.note}
               </div>
               <OrderPayment order={o} admin={admin} refresh={retry} />

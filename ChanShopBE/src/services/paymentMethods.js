@@ -1,23 +1,6 @@
 import { sql, getPool, transact } from "../db.js";
 import { HttpError } from "../middleware/errors.js";
 
-export function bankReceiver(env = process.env) {
-  const bin = env.BANK_BIN?.trim();
-  const name = env.BANK_NAME?.trim();
-  const account = env.BANK_ACCOUNT?.trim();
-  const holder = env.BANK_HOLDER?.trim();
-  if (
-    !/^\d{6}$/.test(bin || "") ||
-    !/^[0-9a-zA-Z]{1,19}$/.test(account || "") ||
-    !name ||
-    name.length > 80 ||
-    !holder ||
-    holder.length > 120
-  )
-    return null;
-  return { bin, name, account, holder };
-}
-
 export async function paymentFor(id, userId) {
   if (!Number.isInteger(id) || id < 1 || id > 2147483647)
     throw new HttpError(400, "Mã đơn không hợp lệ.");
@@ -28,8 +11,8 @@ export async function paymentFor(id, userId) {
     .input("id", sql.Int, id)
     .input("uid", sql.Int, userId)
     .query(`SELECT o.Id AS id,o.Status AS status,o.PaymentMethod AS method,o.TotalAmount AS amount,
-      z.AppId AS appId,z.PaymentUrl AS paymentUrl,z.ExpiresAt AS expiresAt,pay.GatewayMode AS gatewayMode,pay.PaidAt AS paidAt,pay.Reference AS reference FROM Orders o
-      JOIN OrderPayments pay ON pay.OrderId=o.Id LEFT JOIN ZaloPayOrders z ON z.OrderId=o.Id WHERE o.Id=@id AND o.UserId=@uid`);
+      pay.GatewayMode AS gatewayMode,pay.PaidAt AS paidAt,pay.Reference AS reference FROM Orders o
+      JOIN OrderPayments pay ON pay.OrderId=o.Id WHERE o.Id=@id AND o.UserId=@uid`);
   if (!result.recordset.length)
     throw new HttpError(404, "Không tìm thấy thanh toán.");
   return result.recordset[0];
@@ -41,16 +24,13 @@ export function recordPayment({
   reference,
   amount,
   transaction,
-  adminId = null,
   orderId = null,
   gatewayMode = null,
-  appId = null,
 }) {
   if (
     typeof reference !== "string" ||
-    !(
-      method === "ZaloPay" ? /^\d{6}_CS[A-F0-9]{16}$/ : /^CS[A-F0-9]{16}$/
-    ).test(reference) ||
+    !["MoMo", "payOS"].includes(method) ||
+    !/^CS[A-F0-9]{16}$/.test(reference) ||
     !Number.isSafeInteger(amount) ||
     amount <= 0 ||
     typeof transaction !== "string" ||
@@ -77,22 +57,21 @@ export function recordPayment({
     const tx = method + ":" + transaction.toUpperCase();
     const prior = (
       await query.query(
-        "SELECT p.TransactionId,p.GatewayMode,z.AppId FROM OrderPayments p LEFT JOIN ZaloPayOrders z ON z.OrderId=p.OrderId WHERE p.OrderId=@id",
+        "SELECT TransactionId,GatewayMode FROM OrderPayments WHERE OrderId=@id",
       )
     ).recordset[0];
-    if (prior.GatewayMode !== gatewayMode || prior.AppId !== appId)
+    if (prior.GatewayMode !== gatewayMode)
       throw new HttpError(409, "Môi trường thanh toán không khớp.");
     if (prior.TransactionId === tx) return;
     if (
       prior.TransactionId ||
-      (row.Status !== "Pending" &&
-        !(["MoMo", "ZaloPay", "payOS"].includes(method) && row.Status === "Cancelled"))
+      !["Pending", "Cancelled"].includes(row.Status)
     )
       throw new HttpError(409, "Đơn này đã xử lý hoặc đã hủy.");
-    query.input("tx", sql.VarChar, tx).input("admin", sql.Int, adminId);
+    query.input("tx", sql.VarChar, tx);
     try {
       await query.query(
-        "UPDATE OrderPayments SET PaidAt=SYSUTCDATETIME(),TransactionId=@tx,ConfirmedBy=@admin WHERE OrderId=@id",
+        "UPDATE OrderPayments SET PaidAt=SYSUTCDATETIME(),TransactionId=@tx WHERE OrderId=@id",
       );
     } catch (error) {
       if ([2601, 2627].includes(error.number))

@@ -201,18 +201,6 @@ BEGIN
     WHERE TransactionId IS NOT NULL;
 END;
 
-IF OBJECT_ID(N'dbo.ZaloPayOrders',N'U') IS NULL
-BEGIN
-  CREATE TABLE dbo.ZaloPayOrders (
-    OrderId INT PRIMARY KEY REFERENCES dbo.OrderPayments(OrderId),
-    AppId INT NOT NULL,
-    PaymentUrl NVARCHAR(MAX) NULL,
-    ExpiresAt DATETIME2 NOT NULL,
-    NextQueryAt DATETIME2 NOT NULL
-  );
-  CREATE INDEX IX_ZaloPayOrders_NextQueryAt ON dbo.ZaloPayOrders(NextQueryAt);
-END;
-
 IF OBJECT_ID(N'dbo.PayOSOrders',N'U') IS NULL
 BEGIN
   CREATE TABLE dbo.PayOSOrders (

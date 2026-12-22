@@ -20,7 +20,6 @@ Object.assign(process.env, {
   FRONTEND_URL: origin.origin,
   JWT_SIGNING_KEY: readFileSync(key, "utf8").trim(),
   MOMO_MODE: "off",
-  ZALOPAY_MODE: "off",
 });
 for (const name of ["ADMIN_SEED_PASSWORD", "PAYOS_CLIENT_ID", "PAYOS_API_KEY", "PAYOS_CHECKSUM_KEY"])
   process.env[name] = local[name] || "";

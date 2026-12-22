@@ -57,11 +57,11 @@ export function checkout(
   userId,
   body,
   method = "COD",
-  receiver = null,
   gatewayMode = null,
-  zaloAppId = null,
   createPayOSLink = null,
 ) {
+  if (!["COD", "payOS", "MoMo"].includes(method))
+    throw new HttpError(400, "Phương thức thanh toán không được hỗ trợ.");
   const { values, items, requestKey } = parseOrder(body);
   return transact(async (request) => {
     const order = request()
@@ -131,35 +131,13 @@ export function checkout(
     const id = inserted.recordset[0].Id;
     if (method !== "COD") {
       const code = "CS" + randomBytes(8).toString("hex").toUpperCase();
-      // ZaloPay requires the Vietnamese transaction date as a prefix.
-      const reference =
-        method === "ZaloPay"
-          ? new Date(Date.now() + 7 * 3600000)
-              .toISOString()
-              .slice(2, 10)
-              .replaceAll("-", "") +
-            "_" +
-            code
-          : code;
       await request()
         .input("id", sql.Int, id)
-        .input("ref", sql.VarChar, reference)
+        .input("ref", sql.VarChar, code)
         .input("mode", sql.VarChar, gatewayMode)
-        .input(
-          "receiver",
-          sql.NVarChar,
-          receiver ? JSON.stringify(receiver) : null,
-        )
         .query(
-          "INSERT INTO OrderPayments(OrderId,Reference,Receiver,GatewayMode) VALUES(@id,@ref,@receiver,@mode)",
+          "INSERT INTO OrderPayments(OrderId,Reference,GatewayMode) VALUES(@id,@ref,@mode)",
         );
-      if (method === "ZaloPay") {
-        await request()
-          .input("id", sql.Int, id)
-          .input("app", sql.Int, zaloAppId)
-          .query(`INSERT INTO ZaloPayOrders(OrderId,AppId,ExpiresAt,NextQueryAt)
-            VALUES(@id,@app,DATEADD(minute,15,SYSUTCDATETIME()),DATEADD(minute,1,SYSUTCDATETIME()))`);
-      }
     }
     for (const line of lines) {
       await request()
@@ -195,16 +173,15 @@ export async function listOrders(userId = null) {
     SELECT o.Id AS id,o.UserId AS userId,o.OrderDate AS orderDate,o.Status AS status,
       o.TotalAmount AS totalAmount,o.CustomerName AS customerName,o.CustomerEmail AS customerEmail,
       o.DeliveryAddress AS deliveryAddress,o.Phone AS phone,o.Note AS note,o.PaymentMethod AS paymentMethod,
-      COALESCE(z.ExpiresAt,po.ExpiresAt) AS paymentExpiresAt,
+      po.ExpiresAt AS paymentExpiresAt,
       CASE WHEN @uid IS NOT NULL AND pay.PaidAt IS NULL AND o.Status='Pending' AND po.ExpiresAt>SYSUTCDATETIME() THEN po.QrCode END AS payosQr,
       CASE WHEN @uid IS NOT NULL AND pay.PaidAt IS NULL AND o.Status='Pending' AND po.ExpiresAt>SYSUTCDATETIME() THEN po.CheckoutUrl END AS payosUrl,
-      pay.GatewayMode AS gatewayMode,pay.Reference AS paymentReference,pay.PaidAt AS paidAt,pay.Receiver AS receiver,
+      pay.GatewayMode AS gatewayMode,pay.Reference AS paymentReference,pay.PaidAt AS paidAt,
       CASE WHEN @uid IS NULL THEN pay.TransactionId END AS transactionId,
       i.ProductId AS productId,COALESCE(i.ProductName,p.Name) AS name,p.ImageUrl AS imageUrl,
       i.Size AS size,i.Quantity AS quantity,i.PriceAtPurchase AS priceAtPurchase
     FROM Orders o JOIN OrderItems i ON i.OrderId=o.Id JOIN Products p ON p.Id=i.ProductId
     LEFT JOIN OrderPayments pay ON pay.OrderId=o.Id
-    LEFT JOIN ZaloPayOrders z ON z.OrderId=o.Id
     LEFT JOIN PayOSOrders po ON po.OrderId=o.Id
     WHERE @uid IS NULL OR o.UserId=@uid ORDER BY o.Id DESC,i.Id`);
   const orders = new Map();
@@ -220,10 +197,6 @@ export async function listOrders(userId = null) {
     if (!orders.has(order.id))
       orders.set(order.id, {
         ...order,
-        receiver:
-          order.receiver && order.status === "Pending" && !order.paidAt
-            ? JSON.parse(order.receiver)
-            : null,
         items: [],
       });
     orders.get(order.id).items.push({

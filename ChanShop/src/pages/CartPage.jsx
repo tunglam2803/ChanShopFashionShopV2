@@ -1,3 +1,4 @@
+import PaymentLogo from "../components/PaymentLogo";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Trash2 } from "lucide-react";
@@ -75,12 +76,12 @@ export default function CartPage({ checkout = false }) {
         window.location.assign(payUrl);
         return;
       }
-      if (message && (method === "checkout" || method === "zalopay"))
+      if (message && method === "checkout")
         toast.error(message);
       else
         toast.success(
-          method === "bank" || method === "payos"
-            ? "Đã tạo đơn. Vui lòng chuyển khoản theo mã QR."
+          method === "payos"
+            ? "Đã tạo đơn. Quét mã payOS để thanh toán."
             : "Đặt hàng thành công",
         );
       navigate("/orders?order=" + orderId, { replace: true });
@@ -228,15 +229,9 @@ export default function CartPage({ checkout = false }) {
                     ],
                     [
                       "payos",
-                      "payOS · QR ngân hàng",
+                      "Quét mã QR payOS",
                       "Quét mã trong 15 phút. Tự động xác nhận khi nhận đủ tiền.",
                       methods.data?.payos,
-                    ],
-                    [
-                      "bank",
-                      "Chuyển khoản VietQR",
-                      "Quét mã sau khi đặt đơn. Cửa hàng kiểm tra giao dịch.",
-                      methods.data?.bank,
                     ],
                     [
                       "checkout",
@@ -247,20 +242,11 @@ export default function CartPage({ checkout = false }) {
                       "Chuyển đến MoMo để thanh toán.",
                       methods.data?.momo,
                     ],
-                    [
-                      "zalopay",
-                      "Ví ZaloPay" +
-                        (methods.data?.zalopay === "sandbox"
-                          ? " (thử nghiệm)"
-                          : ""),
-                      "Chuyển đến ZaloPay để thanh toán.",
-                      methods.data?.zalopay,
-                    ],
                   ].map(([value, label, hint, enabled]) => (
                     <label
                       key={value}
                       className={
-                        "flex items-start gap-3 rounded border p-3 text-sm " +
+                        "flex items-center gap-3 rounded-lg border p-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-badge " +
                         (method === value ? "border-badge" : "border-edge") +
                         (enabled ? " cursor-pointer" : " text-secondary")
                       }
@@ -268,13 +254,14 @@ export default function CartPage({ checkout = false }) {
                       <input
                         type="radio"
                         name="payment"
-                        className="mt-1 accent-badge"
+                        className="shrink-0 accent-badge"
                         disabled={!enabled}
                         value={value}
                         checked={method === value}
                         onChange={() => setMethod(value)}
                       />
-                      <span>
+                      <PaymentLogo method={value} />
+                      <span className="min-w-0 flex-1">
                         <b>{label}</b>
                         <span className="block text-xs leading-5 mt-1 text-detail">
                           {enabled
@@ -320,13 +307,11 @@ export default function CartPage({ checkout = false }) {
                 >
                   {busy
                     ? "Đang xử lý…"
-                    : method === "bank" || method === "payos"
+                    : method === "payos"
                       ? "Đặt hàng và nhận mã QR"
-                      : method === "zalopay"
-                        ? "Thanh toán với ZaloPay"
-                        : method === "checkout"
-                          ? "Thanh toán với MoMo"
-                          : "Đặt hàng"}
+                      : method === "checkout"
+                        ? "Thanh toán với MoMo"
+                        : "Đặt hàng"}
                 </button>
               ) : (
                 <button

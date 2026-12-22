@@ -4,12 +4,7 @@ import { randomUUID, createHmac } from "node:crypto";
 process.env.JWT_SIGNING_KEY = randomUUID() + randomUUID();
 Object.assign(process.env, {
   PAYOS_CLIENT_ID: "",
-  BANK_NAME: "Test",
-  BANK_BIN: "970407",
-  BANK_ACCOUNT: "00000000000000",
-  BANK_HOLDER: "TEST",
   MOMO_MODE: "off",
-  ZALOPAY_MODE: "off",
 });
 const integration = process.env.SHOP_LOCAL_TEST === "1";
 if (integration) {
@@ -193,7 +188,6 @@ test("LocalDB checkout", { skip: !integration }, async () => {
         "INSERT INTO Users (Username,Email,PasswordHash,RoleId) VALUES ('tester2','tester2@example.com','x',2),('staff','staff@example.com','x',1)",
       );
     await paymentTests(api, stock);
-    await testZaloPay(api, stock, db);
     await testPayOS(api, stock, db);
     if (process.env.SHOP_BROWSER_TEST === "1")
       await browserTest(server.address().port);
@@ -279,37 +273,15 @@ async function browserTest(port) {
     await page.locator("aside .action").click();
     await page.fill("[name=customerName]", "Nguyễn An");
     await page.fill("[name=deliveryAddress]", "Hà Nội");
-    assert.ok(await page.locator("[value=zalopay]").isDisabled());
-    await page.locator("[value=bank]").check();
-    await page.locator("aside .action").click();
-    const qr = page.locator("details[open] canvas").first();
-    await qr.waitFor();
-    const download = page.waitForEvent("download");
-    await page.getByText("Tải mã QR", { exact: true }).click();
-    assert.ok((await download).suggestedFilename().endsWith(".png"));
-    assert.equal(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-      375,
+    assert.deepEqual(
+      await page.locator('input[name="payment"]').evaluateAll(nodes => nodes.map(n => n.value)),
+      ["cod", "payos", "checkout"],
     );
-    if (process.env.SHOP_QR_TEST === "1") {
-      const require = createRequire(import.meta.url);
-      const { data, width, height } = require("pngjs").PNG.sync.read(
-        await qr.screenshot(),
-      );
-      const decoded = require("jsqr")(data, width, height);
-      const reference = await page
-        .locator("details[open] dd")
-        .last()
-        .innerText();
-      assert.ok(
-        decoded.data.includes(
-          "9704070114000000000000000208QRIBFTTA530370454062500005802VN62220818" +
-            reference +
-            "6304",
-        ),
-      );
-    }
-    await browserWalletTest(page, origin);
+    assert.equal(await page.locator("aside [data-payment-logo]").count(), 3);
+    await page.locator("aside [data-payment-logo] img").evaluateAll(images =>
+      Promise.all(images.map(image => image.decode())),
+    );
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(origin);
     await page.locator("article").first().waitFor();
@@ -333,46 +305,14 @@ async function paymentTests(api, stock) {
   });
   const orders = async () => (await api("payments/orders")).data;
   assert.deepEqual(await api("payments/methods"), {
-    bank: true,
     momo: null,
-    zalopay: null,
     payos: false,
   });
   await api("payments/checkout", "POST", newOrder(), 1, 503);
-  const bank = newOrder();
-  const { orderId: id } = await api("payments/bank", "POST", bank);
-  await api("payments/cod", "POST", bank, 1, 409);
-  const [created] = await orders();
-  assert.equal(created.receiver.account, "00000000000000");
-  assert.equal(created.paidAt, null);
-  const pay = "admin/orders/" + id + "/bank-payment";
-  const path = "admin/orders/" + id + "/status";
-  const details = {
-    transaction: "FT1234",
-    reference: created.paymentReference,
-    amount: 250000,
-  };
-  await api(path, "PUT", { status: "Confirmed" }, 3, 409);
-  await api(pay, "PUT", details, 1, 403);
-  await api(pay, "PUT", { ...details, amount: 1 }, 3, 409);
-  await api(pay, "PUT", details, 3);
-  await api(pay, "PUT", details, 3);
-  assert.ok((await orders())[0].paidAt);
-  assert.ok((await api("payments/orders/" + id + "/status")).paidAt);
-  await api("payments/orders/" + id + "/status", "GET", undefined, 2, 404);
-  await api("payments/orders/" + id + "/cancel", "PUT", {}, 1, 409);
-  await api(path, "PUT", { status: "Confirmed" }, 3);
-  const second = await api("payments/bank", "POST", newOrder());
-  const [unpaid] = await orders();
-  await api(
-    "admin/orders/" + second.orderId + "/bank-payment",
-    "PUT",
-    { ...details, reference: unpaid.paymentReference },
-    3,
-    409,
-  );
-  await api("payments/orders/" + second.orderId + "/cancel", "PUT", {});
-  assert.equal(await stock(), before - 1);
+  for (const endpoint of ["bank", "zalopay", "orders/1/zalopay", "zalopay/callback"])
+    await api("payments/" + endpoint, "POST", newOrder(), 1, 404);
+  await api("admin/orders/1/bank-payment", "PUT", {}, 3, 404);
+  assert.equal(await stock(), before);
 
   Object.assign(process.env, {
     MOMO_MODE: "sandbox",
@@ -446,199 +386,10 @@ async function paymentTests(api, stock) {
     await api(ipn, "POST", ok, 1, 204);
     await api(ipn, "POST", ok, 1, 204);
     assert.ok((await orders())[0].paidAt);
-    assert.equal(await stock(), before - 2);
+    assert.equal(await stock(), before - 1);
   } finally {
     globalThis.fetch = originalFetch;
     process.env.MOMO_MODE = "off";
-  }
-}
-
-async function testZaloPay(api, stock, db) {
-  const { zaloConfig, reconcileZalo } =
-    await import("../src/services/zalopay.js");
-  const before = await stock();
-  const newOrder = () => ({
-    ...order,
-    requestKey: randomUUID(),
-    items: [{ ...order.items[0], quantity: 1 }],
-  });
-  const endpoint = "payments/zalopay";
-  await api(endpoint, "POST", newOrder(), 1, 503);
-  assert.equal(await stock(), before);
-  const originalFetch = globalThis.fetch;
-  const key1 = randomUUID(),
-    key2 = randomUUID();
-  Object.assign(process.env, {
-    ZALOPAY_MODE: "sandbox",
-    ZALOPAY_APP_ID: "1234",
-    ZALOPAY_KEY1: key1,
-    ZALOPAY_KEY2: key2,
-    ZALOPAY_CALLBACK_URL: "https://example.org/api/payments/zalopay/callback",
-  });
-  const sign = (key, raw) =>
-    createHmac("sha256", key).update(raw).digest("hex");
-  const gateway = "https://qcgateway.zalopay.vn/openinapp?order=test";
-  const calls = [];
-  const getOrders = async () => (await api("payments/orders")).data;
-  const notify = async (data, mac = sign(key2, data)) =>
-    (await api(endpoint + "/callback", "POST", { type: 1, data, mac }))
-      .return_code;
-  try {
-    globalThis.fetch = async (url, opts) => {
-      if (url.startsWith("http://127.0.0.1:")) return originalFetch(url, opts);
-      const body = JSON.parse(opts.body);
-      calls.push({ url, body });
-      if (url.endsWith("/query"))
-        return Response.json({
-          return_code: 1,
-          is_processing: false,
-          zp_trans_id: 567890,
-          amount: 250000,
-        });
-      return Response.json({ return_code: 1, order_url: gateway });
-    };
-    assert.deepEqual(await api("payments/methods"), {
-      bank: true,
-      momo: null,
-      zalopay: "sandbox",
-      payos: false,
-    });
-    const cart = newOrder();
-    const first = await api(endpoint, "POST", cart);
-    assert.equal(first.payUrl, gateway);
-    const { url, body } = calls[0];
-    assert.equal(url, "https://sb-openapi.zalopay.vn/v2/create");
-    assert.equal(body.callback_url, process.env.ZALOPAY_CALLBACK_URL);
-    assert.match(body.app_trans_id, /^\d{6}_CS[A-F0-9]{16}$/);
-    assert.equal(
-      body.mac,
-      sign(
-        key1,
-        `1234|${body.app_trans_id}|ChanShop|250000|${body.app_time}|${body.embed_data}|[]`,
-      ),
-    );
-    assert.deepEqual(JSON.parse(body.embed_data).preferred_payment_method, [
-      "zalopay_wallet",
-    ]);
-    assert.deepEqual(await api(endpoint, "POST", cart), first);
-    const retry = "payments/orders/" + first.orderId + "/zalopay";
-    await api(retry, "POST", {}, 2, 404);
-    assert.equal((await api(retry, "POST", {})).payUrl, gateway);
-    assert.equal(calls.length, 1);
-    assert.equal(await stock(), before - 1);
-    const details = {
-      app_id: 1234,
-      app_trans_id: body.app_trans_id,
-      zp_trans_id: 123456,
-      amount: 250000,
-    };
-    const raw = JSON.stringify(details);
-    assert.equal(await notify(raw, "0".repeat(64)), -1);
-    for (const fields of [
-      { amount: 1 },
-      { app_id: 2 },
-      { status: 2 },
-      { app_trans_id: "bad" },
-    ])
-      assert.equal(await notify(JSON.stringify({ ...details, ...fields })), 2);
-    assert.equal((await getOrders())[0].paidAt, null);
-    assert.equal(await notify(raw), 1);
-    assert.equal(await notify(raw), 1);
-    assert.ok((await getOrders())[0].paidAt);
-    await api(retry, "POST", {}, 1, 409);
-
-    const second = await api(endpoint, "POST", newOrder());
-    const secondRef = calls.at(-1).body.app_trans_id;
-    assert.equal(
-      await notify(JSON.stringify({ ...details, app_trans_id: secondRef })),
-      2,
-    );
-    await db
-      .request()
-      .query("UPDATE ZaloPayOrders SET NextQueryAt=SYSUTCDATETIME()");
-    await reconcileZalo(zaloConfig());
-    const query = calls.at(-1);
-    assert.equal(query.url, "https://sb-openapi.zalopay.vn/v2/query");
-    assert.equal(query.body.mac, sign(key1, "1234|" + secondRef + "|" + key1));
-    assert.ok(
-      (await api("payments/orders/" + second.orderId + "/status")).paidAt,
-    );
-    const third = await api(endpoint, "POST", newOrder());
-    const thirdRef = calls.at(-1).body.app_trans_id;
-    await api("payments/orders/" + third.orderId + "/cancel", "PUT", {});
-    assert.equal(
-      await notify(
-        JSON.stringify({
-          ...details,
-          app_trans_id: thirdRef,
-          zp_trans_id: 987654,
-        }),
-      ),
-      1,
-    );
-    const [late] = await getOrders();
-    assert.equal(late.status, "Cancelled");
-    assert.ok(late.paidAt);
-    assert.equal(await stock(), before - 2);
-  } finally {
-    globalThis.fetch = originalFetch;
-    process.env.ZALOPAY_MODE = "off";
-  }
-}
-
-async function browserWalletTest(page, origin) {
-  const saved = globalThis.fetch;
-  const gateway = "https://qcgateway.zalopay.vn/openinapp?order=browser-test";
-  let sent;
-  process.env.ZALOPAY_MODE = "sandbox";
-  try {
-    await page.route("https://qcgateway.zalopay.vn/**", (route) =>
-      route.fulfill({ status: 200, body: "Test gateway" }),
-    );
-    globalThis.fetch = async (url, opts) => {
-      if (url !== "https://sb-openapi.zalopay.vn/v2/create")
-        return saved(url, opts);
-      sent = JSON.parse(opts.body);
-      return Response.json({ return_code: 1, order_url: gateway });
-    };
-    await page.goto(origin + "products?q=basic");
-    await page.locator("article select").selectOption("S");
-    await page.locator("article .action").click();
-    await page.locator("header a[href='/cart']").click();
-    await page.locator("aside .action").click();
-    await page.fill("[name=customerName]", "Nguyễn An");
-    await page.fill("[name=deliveryAddress]", "Hà Nội");
-    await page.locator("[value=zalopay]").check();
-    await page.locator("aside .action").click();
-    await page.waitForURL(gateway);
-    const returnPath = new URL(JSON.parse(sent.embed_data).redirecturl)
-      .pathname;
-    await page.goto(new URL(returnPath + "?status=1", origin).href);
-    const panel = page.locator("details[open]");
-    await panel.getByText(/Chờ ZaloPay xác nhận/).waitFor();
-    assert.equal(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-      375,
-    );
-    const data = JSON.stringify({
-      app_id: 1234,
-      app_trans_id: sent.app_trans_id,
-      zp_trans_id: 567891,
-      amount: sent.amount,
-    });
-    const mac = createHmac("sha256", process.env.ZALOPAY_KEY2)
-      .update(data)
-      .digest("hex");
-    const res = await page.request.post(
-      origin + "api/payments/zalopay/callback",
-      { data: { data, mac, type: 1 } },
-    );
-    assert.equal((await res.json()).return_code, 1);
-    await panel.getByRole("button", { name: "Kiểm tra trạng thái" }).click();
-    await panel.getByText(/Đã thanh toán ·/).waitFor();
-  } finally {
-    process.env.ZALOPAY_MODE = "off";
-    globalThis.fetch = saved;
   }
 }
 

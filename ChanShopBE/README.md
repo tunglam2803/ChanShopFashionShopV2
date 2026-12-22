@@ -95,27 +95,12 @@ Chạy `npm run db:init` sau đó `npm start`. Khởi động API cũng chạy s
 
 Cấu hình trong `ChanShopBE/.env` rồi khởi động lại API. Không đưa khóa MoMo vào frontend, Git hoặc tin nhắn. Đơn trả trước giữ kho từ lúc tạo. Khi chưa có tiền, admin chưa thể xác nhận giao hàng. Đơn chưa thanh toán không tự hết hạn. Kiểm tra giao dịch trước khi hủy và hoàn kho. Đơn đã nhận tiền cần đối soát hoàn tiền riêng, hệ thống không tự hoàn.
 
-### Chuyển khoản VietQR
-
-- Điền BANK_BIN (6 chữ số), BANK_NAME, BANK_ACCOUNT và BANK_HOLDER. Đối chiếu tên người thụ hưởng trên ứng dụng ngân hàng trước khi chuyển. POST /api/payments/bank nhận cùng dữ liệu với COD.
-- Mỗi đơn lưu thông tin người nhận tại thời điểm tạo và một mã chuyển khoản duy nhất. Giao diện tạo QR ngay trên trình duyệt, cho tải PNG và sao chép thông tin.
-- Tại /admin/orders, tìm mã chuyển khoản. So khớp nội dung trên sao kê và đơn hàng, nhập số tiền thực nhận cùng mã giao dịch ngân hàng. Chỉ bấm xác nhận khi tiền thực sự đã vào tài khoản. Sau đó xác nhận đơn và thực hiện giao hàng. API lưu thời điểm, quản trị viên và mã giao dịch. Chưa tích hợp tự động đọc sao kê.
-- Doanh thu hiện ghi nhận theo đơn đã giao và đơn Paid cũ, ngoại trừ MoMo sandbox.
-
 ### Ví MoMo
 
 1. Đăng ký [MoMo Business](https://business.momo.vn/) và lấy thông tin thử nghiệm theo [hướng dẫn đối tác](https://developers.momo.vn/v3/vi/docs/payment/onboarding/merchant-profile/).
 2. Đặt MOMO_MODE=sandbox, điền MOMO_PARTNER_CODE, MOMO_ACCESS_KEY, MOMO_SECRET_KEY và MOMO_IPN_URL=https://ten-mien-api-cua-ban/api/payments/momo/ipn. URL này phải nhận được POST từ Internet. FRONTEND_URL là địa chỉ cửa hàng để MoMo đưa khách về trang đơn hàng. Dùng cơ sở dữ liệu thử riêng, tránh giữ kho thật.
 3. POST /api/payments/checkout tạo đơn và yêu cầu [captureWallet](https://developers.momo.vn/v3/vi/docs/payment/api/wallet/onetime/). IPN được kiểm tra chữ ký, đối tác, mã đơn, số tiền và trạng thái thành công. Chuyển hướng trình duyệt không quyết định trạng thái thanh toán. Nếu IPN chưa tới, kiểm tra cổng đối tác trước khi yêu cầu khách thanh toán lại. Nếu tiền đến sau khi hủy, đơn được đánh dấu cần hoàn tiền.
 4. Sau khi được MoMo duyệt, dùng thông tin production, FRONTEND_URL qua HTTPS và MOMO_MODE=production. MOMO_MODE=off tắt tích hợp. Không đổi môi trường khi đang chờ IPN.
-
-### Ví ZaloPay
-
-1. Xin tài khoản sandbox qua bộ phận hỗ trợ đối tác theo [quy trình tích hợp ZaloPay](https://docs.zalopay.vn/vi/docs/developer-tools/integration-guide/). Dùng bộ thông tin riêng cho từng môi trường.
-2. Trong `ChanShopBE/.env`, đặt `ZALOPAY_MODE=sandbox`, điền `ZALOPAY_APP_ID`, `ZALOPAY_KEY1` (ký yêu cầu), `ZALOPAY_KEY2` (xác minh callback) và `ZALOPAY_CALLBACK_URL=https://ten-mien-api.vn/api/payments/zalopay/callback`. Thay tên miền mẫu bằng địa chỉ HTTPS nhận được POST từ ZaloPay. Đặt FRONTEND_URL trỏ tới giao diện. Cấu hình máy chủ frontend trả index.html cho /orders/:orderId. Khởi động lại API để cập nhật bảng ZaloPayOrders.
-3. Khách chọn Ví ZaloPay ở bước thanh toán. POST /api/payments/zalopay tạo đơn trên cổng [ZaloPay Gateway](https://docs.zalopay.vn/docs/guides/payment-acceptance/payment-gateway/intro/). Đơn dùng một mã duy nhất theo ngày Việt Nam. Khách có thể mở lại cùng liên kết trong 15 phút. Hết thời hạn, đối chiếu giao dịch trước khi hủy đơn chưa thanh toán để hoàn kho.
-4. Máy chủ kiểm tra chữ ký của callback, mã ứng dụng, mã đơn, môi trường, số tiền và mã giao dịch. Trạng thái hiển thị khi quay về lấy từ máy chủ. Khi chưa nhận được callback, API chạy đối soát khoảng mỗi phút trong thời hạn liên kết và kiểm tra lại sau khi hết hạn. Nếu thanh toán về sau khi hủy, admin cần xử lý hoàn tiền thủ công.
-5. Chỉ dùng `ZALOPAY_MODE=production` cùng khóa chính thức và URL HTTPS sau khi được duyệt. `ZALOPAY_MODE=off` vô hiệu hóa kết nối. Tránh thay đổi môi trường khi đang chờ thanh toán. Dùng database riêng cho sandbox, các đơn thử vẫn giữ kho và bị loại khỏi doanh thu.
 
 ## Kiểm thử
 
@@ -126,7 +111,7 @@ $env:SHOP_LOCAL_TEST="1"
 node --test test/shop.test.js
 ```
 
-Để thử thêm luồng Chrome, cài playwright-core trong thư mục công cụ riêng, đặt NODE_PATH trỏ tới node_modules ở đó và đặt SHOP_BROWSER_TEST=1 cùng SHOP_LOCAL_TEST=1. Cần Chrome và các dependencies của ChanShop. Đặt SHOP_QR_TEST=1 và cài thêm jsqr, pngjs trong thư mục công cụ để đọc lại mã QR trên Chrome. Bài kiểm thử MoMo và ZaloPay mô phỏng API, không gửi giao dịch thật.
+Để thử thêm luồng Chrome, cài playwright-core trong thư mục công cụ riêng, đặt NODE_PATH trỏ tới node_modules ở đó và đặt SHOP_BROWSER_TEST=1 cùng SHOP_LOCAL_TEST=1. Cần Chrome và các dependencies của ChanShop. Bài kiểm thử MoMo và payOS dùng giao dịch mô phỏng.
 
 ## Thanh toán payOS
 

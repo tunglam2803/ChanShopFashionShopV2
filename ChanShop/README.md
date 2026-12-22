@@ -13,8 +13,10 @@ Giao diện cửa hàng thời trang dùng React, Vite và Tailwind. API Express
 
 - /products hỗ trợ tìm kiếm, lọc theo giá, danh mục, tồn kho, sắp xếp và phân trang. Có thể chia sẻ URL kèm bộ lọc.
 - /favorites lưu sản phẩm yêu thích theo tài khoản hoặc khách trên trình duyệt. /cart giữ giỏ trên trình duyệt qua lần đăng nhập. Dùng chung trình duyệt cũng sẽ dùng chung giỏ.
-- /account lưu địa chỉ mặc định. /checkout yêu cầu đăng nhập. Phí vận chuyển hiện bằng 0. Khách có thể chọn COD, chuyển khoản VietQR, MoMo hoặc ZaloPay tùy cấu hình API.
+- /account lưu địa chỉ mặc định. /checkout yêu cầu đăng nhập. Phí vận chuyển hiện bằng 0. Khách có thể chọn COD, payOS hoặc MoMo tùy cấu hình API.
 - /orders hiển thị chi tiết đơn, cho phép hủy đơn chờ xác nhận và đánh giá sản phẩm đã nhận. /inbox dùng cho hỗ trợ.
 - /admin/login mở trang quản trị. Kiểm tra số lượng tại /admin/products trước khi bán, đặc biệt khi nâng cấp dữ liệu cũ. /admin/orders quản lý trạng thái giao hàng.
 
-Trước khi mở cửa hàng, kiểm tra thông tin liên hệ ở Footer, hình ảnh, điều kiện đổi trả và cam kết hỗ trợ trên trang sản phẩm. Đọc phần Thanh toán trong ChanShopBE/README.md để cấu hình tài khoản nhận tiền và các cổng MoMo, ZaloPay. Kiểm tra các đơn MoMo cũ bằng chứng từ của cửa hàng trước khi dùng số liệu doanh thu.
+Trước khi mở cửa hàng, kiểm tra thông tin liên hệ ở Footer, hình ảnh, điều kiện đổi trả và cam kết hỗ trợ trên trang sản phẩm. Đọc phần Thanh toán trong ChanShopBE/README.md để cấu hình cổng MoMo và payOS. Kiểm tra các đơn MoMo cũ bằng chứng từ của cửa hàng trước khi dùng số liệu doanh thu.
+
+Logo SVG từ [payOS](https://payos.vn/branding/logo.svg) và [MoMo](https://homepage.momocdn.net/fileuploads/svg/momo-file-240411162904.svg). Biểu tượng COD dùng HandCoins của Lucide.

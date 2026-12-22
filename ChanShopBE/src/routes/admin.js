@@ -3,8 +3,7 @@ import { Router } from "express";
 import { sql } from "../db.js";
 import { getPool } from "../db.js";
 import { asyncHandler } from "../middleware/errors.js";
-import { recordPayment } from "../services/paymentMethods.js";
-import { authenticate, authorizeRoles, getUserId } from "../middleware/auth.js";
+import { authenticate, authorizeRoles } from "../middleware/auth.js";
 
 const router = Router();
 router.use(authenticate, authorizeRoles("Admin"));
@@ -156,19 +155,6 @@ router.get(
     res.json(result.recordset[0]);
   }),
 );
-
-router.put("/orders/:id/bank-payment", async (req, res) => {
-  const { reference, amount, transaction } = req.body ?? {};
-  await recordPayment({
-    method: "Bank",
-    reference,
-    amount,
-    transaction,
-    adminId: getUserId(req),
-    orderId: Number(req.params.id),
-  });
-  res.json({ success: true });
-});
 
 router.get(
   "/orders",

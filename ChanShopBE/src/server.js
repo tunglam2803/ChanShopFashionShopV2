@@ -1,5 +1,4 @@
 import { startPayOS } from "./services/payos.js";
-import { startZaloReconciliation } from "./services/zalopay.js";
 import bcrypt from "bcryptjs";
 import { sql } from "./db.js";
 import { createServer } from "node:http";
@@ -53,10 +52,8 @@ const start = async () => {
   });
 
   const payosTimer = startPayOS();
-  const reconciliation = startZaloReconciliation();
   const shutdown = async () => {
     clearInterval(payosTimer);
-    clearInterval(reconciliation);
     realtimeServer.close();
     httpServer.close(async () => {
       await closePool();
