@@ -4,10 +4,19 @@ import axiosClient from "../api/axiosClient";
 const authService = {
   login: async (username, password) => {
     const url = "/Auth/login";
-    const response = await axiosClient.post(url, { username, password });
+    let response;
+    try {
+      response = await axiosClient.post(url, { username, password });
+    } catch (error) {
+      if (!error.response?.data?.mfa) throw error;
+      const otp = window.prompt("Nhập 6 chữ số từ ứng dụng xác thực Admin");
+      if (!otp) throw error;
+      response = await axiosClient.post(url, { username, password, otp });
+    }
+    sessionStorage.setItem("csrf", response.csrf);
     const token = response?.Token ?? response?.token;
     if (token) {
-      localStorage.setItem("access_token", token);
+      sessionStorage.setItem("access_token", token);
     }
     return response;
   },
@@ -28,9 +37,15 @@ const authService = {
     return axiosClient.get(url);
   },
 
-  logout: () => {
-    localStorage.removeItem("access_token");
-    window.location.href = "/login";
+  logout: async (target, redirect = true) => {
+    try {
+      await axiosClient.post("/Auth/logout");
+    } catch {
+      window.alert("Không thể xác nhận thu hồi phiên trên máy chủ.");
+    }
+    sessionStorage.removeItem("csrf");
+    sessionStorage.removeItem("access_token");
+    if (redirect) window.location.href = typeof target === "string" ? target : "/login";
   },
 };
 

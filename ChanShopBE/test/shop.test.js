@@ -1,3 +1,5 @@
+import {checkAccount} from "./account-check.js";
+process.env.LIMIT_LOGIN="30";process.env.NODE_ENV="test";process.env.CHANSHOP_WINDOWS="0";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHmac } from "node:crypto";
@@ -18,6 +20,11 @@ if (integration)
     "tempdb",
     dbName,
   );
+if(integration) {
+  const {mkdtemp}=await import("node:fs/promises");
+  const {tmpdir}=await import("node:os");
+  process.env.TEST_VAULT=await mkdtemp((await import("node:path")).join(tmpdir(),"ShopFiles-"));
+}
 const { parseOrder } = await import("../src/services/orders.js");
 const order = {
   requestKey: randomUUID(),
@@ -85,15 +92,18 @@ test("LocalDB checkout", { skip: !integration }, async () => {
     await db
       .request()
       .query(
-        "INSERT INTO Users (Username,Email,PasswordHash,RoleId) VALUES ('tester','test@example.com','x',2)",
+        "INSERT INTO Users (Username,Email,PasswordHash,RoleId) VALUES ('tester','test@example.com','x',2),('tester2','tester2@example.com','x',2),('staff','staff@example.com','x',1)",
       );
+    for(let i=1;i<=3;i++) await db.request().query(`INSERT AuthSessions(Sid,UserId,Version,RoleName,RefreshHash,CsrfHash,UntilUtc)
+      VALUES('test${i}',${i},0,'${i===3?"Admin":"User"}','x','x',DATEADD(hour,1,SYSUTCDATETIME()))`);
+
     server = createApp().listen(0, "127.0.0.1");
     await new Promise((r) => server.once("listening", r));
     async function api(url, method = "GET", body, sub = 1, expected = 200) {
       const token = jwt.sign(
-        { sub: String(sub), role: sub === 3 ? "Admin" : "User" },
+        { sid:"test"+sub,sub: String(sub), role: sub === 3 ? "Admin" : "User" },
         config.jwt.signingKey,
-        { issuer: config.jwt.issuer, audience: config.jwt.audience },
+        { expiresIn:"15m",issuer: config.jwt.issuer, audience: config.jwt.audience },
       );
       const response = await fetch(
         "http://127.0.0.1:" + server.address().port + "/api/" + url,
@@ -110,6 +120,9 @@ test("LocalDB checkout", { skip: !integration }, async () => {
       assert.equal(response.status, expected, JSON.stringify(data));
       return data;
     }
+    await api("admin/security","GET",undefined,1,403);
+    assert.equal((await api("products?q="+encodeURIComponent("O'Brien"))).TotalItems,0);
+    for(const quantity of [-1,21]) await api("payments/cod","POST",{...order,items:[{...order.items[0],quantity}]},1,quantity<0?400:409);
     const review = { rating: 5, comment: "Áo đẹp" };
     await api("products/1/review", "PUT", review, 1, 403);
     const stock = async () => (await api("products/1")).Data.stockQuantity;
@@ -182,20 +195,18 @@ test("LocalDB checkout", { skip: !integration }, async () => {
     );
     await api("admin/products/" + pid, "DELETE", undefined, 3);
     await api("products/" + pid, "GET", undefined, 1, 404);
-    await db
-      .request()
-      .query(
-        "INSERT INTO Users (Username,Email,PasswordHash,RoleId) VALUES ('tester2','tester2@example.com','x',2),('staff','staff@example.com','x',1)",
-      );
+
     await paymentTests(api, stock);
     await testPayOS(api, stock, db);
+    const staff=await checkAccount("http://127.0.0.1:"+server.address().port,db,api);
     if (process.env.SHOP_BROWSER_TEST === "1")
-      await browserTest(server.address().port);
+      await browserTest(server.address().port,staff,db);
   } catch (error) {
     console.error(error);
     throw error;
   } finally {
     server?.close();
+    await (await import("../src/middleware/guard.js")).flushAudit();
     await closePool();
     try {
       await master
@@ -212,7 +223,7 @@ test("LocalDB checkout", { skip: !integration }, async () => {
   }
 });
 
-async function browserTest(port) {
+async function browserTest(port,staff,db) {
   const { createRequire } = await import("node:module");
   const { chromium } = createRequire(import.meta.url)("playwright-core");
   const { createServer } =
@@ -238,9 +249,12 @@ async function browserTest(port) {
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
     const origin = vite.resolvedUrls.local[0];
+    const {config}=await import("../src/config.js");
+    config.frontendUrl=new URL(origin).origin;
+    await page.route("**/*",route=>route.request().url().startsWith(origin)?route.continue():route.abort());
     const details = {
       username: "shopper",
-      password: "MyTest!Pass123",
+      password: randomUUID(),
       phoneNumber: "0901234567",
       email: "shopper@example.org",
     };
@@ -306,6 +320,20 @@ async function browserTest(port) {
       await page.evaluate(() => document.documentElement.scrollWidth),
       1440,
     );
+    await page.goto(origin+"account");
+    await page.locator('a[href="/security"]').first().click();
+    await page.locator('input[name="current"]').waitFor();
+    await page.goto(origin+"admin/login");
+    await db.request().query("UPDATE Users SET LastOtp=NULL WHERE Id=3");
+    const {TOTP}=await import("otpauth");
+    page.once("dialog",dialog=>dialog.accept(new TOTP({secret:process.env.ADMIN_TOTP_3}).generate()));
+    await page.fill('form input[type=text]',staff.username);
+    await page.fill('form input[type=password]',staff.password);
+    await page.locator("button[type=submit]").click();
+    await page.locator('a[href="/admin/security"]').click();
+    await page.locator('input[name=q]').fill("products");
+    await page.locator("form button").click();
+    await page.getByText("POST admin/products",{exact:true}).first().waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

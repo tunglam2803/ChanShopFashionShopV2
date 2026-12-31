@@ -1,3 +1,4 @@
+import {events} from "../middleware/guard.js";
 import { cancelOrder } from "../services/payos.js";
 import { Router } from "express";
 import { sql } from "../db.js";
@@ -8,6 +9,7 @@ import { authenticate, authorizeRoles } from "../middleware/auth.js";
 const router = Router();
 router.use(authenticate, authorizeRoles("Admin"));
 
+router.get("/security",events);
 const validateProduct = (body) => {
   const name = String(body?.name ?? "").trim();
   const description = String(body?.description ?? "").trim();
@@ -16,6 +18,7 @@ const validateProduct = (body) => {
   const imageUrl = body?.imageUrl ? String(body.imageUrl).trim() : null;
   const stockQuantity = Number(body?.stockQuantity);
   if (
+    (imageUrl && !/^\/images\/[a-z0-9_./-]+\.(?:webp|jpe?g|png|avif)$/i.test(imageUrl)) || imageUrl?.includes("..") ||
     !Number.isInteger(stockQuantity) ||
     stockQuantity < 0 ||
     stockQuantity > 10000000 ||
@@ -66,6 +69,7 @@ router.post(
         VALUES (@name, @description, @price, @categoryId, @imageUrl, @stock)
       `);
     const data = { id: result.recordset[0].Id, ...product };
+    res.locals.resource=data.id;
     res.status(201).json({ message: "Thêm sản phẩm thành công!", data });
   }),
 );
@@ -75,7 +79,7 @@ router.put(
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
     const product = validateProduct(req.body);
-    if (!Number.isInteger(id) || id < 1 || !product) {
+    if (!Number.isInteger(id) || id < 1 || id>2147483647 || !product || !Number.isInteger(req.body.previousStock)) {
       return res
         .status(400)
         .json({ message: "Thông tin sản phẩm không hợp lệ." });
@@ -105,7 +109,7 @@ router.put(
             CategoryId = @categoryId, ImageUrl = @imageUrl
         OUTPUT INSERTED.Id, INSERTED.Name, INSERTED.Description, INSERTED.Price,
                INSERTED.CategoryId, INSERTED.ImageUrl
-        WHERE Id = @id AND Archived=0 AND (@previousStock IS NULL OR StockQuantity=@previousStock)
+        WHERE Id = @id AND Archived=0 AND StockQuantity=@previousStock
       `);
     if (result.recordset.length === 0) {
       return res.status(409).json({

@@ -4,6 +4,6 @@ initializeDatabase()
   .then(() => console.log("Khởi tạo cơ sở dữ liệu thành công."))
   .finally(closePool)
   .catch((error) => {
-    console.error("Khởi tạo cơ sở dữ liệu thất bại:", error);
+    console.error("Khởi tạo cơ sở dữ liệu thất bại:", error.name);
     process.exitCode = 1;
   });

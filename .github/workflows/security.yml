@@ -1,0 +1,43 @@
+name: Security
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --prefix ChanShopBE
+      - run: npm ci --prefix ChanShop
+      - run: npm audit --prefix ChanShopBE --audit-level=moderate
+      - run: npm audit --prefix ChanShop --audit-level=moderate
+      - run: cd ChanShopBE && node --test "test/*.test.js"
+      - run: npm run lint --prefix ChanShop
+      - run: npm run build --prefix ChanShop
+      - run: node deploy/security/check-secrets.mjs HEAD
+  localdb-browser:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --prefix ChanShopBE
+      - run: npm ci --prefix ChanShop
+      - run: sqllocaldb start MSSQLLocalDB
+      - run: node --test "test/*.test.js"
+        working-directory: ChanShopBE
+        env:
+          NODE_ENV: test
+          SHOP_LOCAL_TEST: "1"
+          SHOP_BROWSER_TEST: "1"

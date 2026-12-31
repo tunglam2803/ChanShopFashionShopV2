@@ -91,7 +91,7 @@ export default function LoginPage() {
               Mật khẩu
             </label>
             <input
-              type="password"
+              type="password" autoComplete="current-password"
               name="password"
               value={form.password}
               onChange={handleChange}
@@ -108,6 +108,7 @@ export default function LoginPage() {
             {loading ? "Đang đăng nhập…" : "Đăng nhập"}
           </button>
         </form>
+        <Link className="text-sm underline" to="/security">Quên mật khẩu?</Link>
 
         <footer className="mt-8 pt-6 border-t border-soft text-center">
           <Link to="/">ChanShop</Link>

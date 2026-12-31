@@ -31,13 +31,9 @@ export default function RegisterPage() {
       return "Mật khẩu xác nhận chưa khớp.";
     }
     if (
-      form.password.length < 10 ||
-      !/[a-z]/.test(form.password) ||
-      !/[A-Z]/.test(form.password) ||
-      !/[0-9]/.test(form.password) ||
-      !/[^a-zA-Z0-9]/.test(form.password)
+      [...form.password.normalize("NFC").trim()].length < 15
     ) {
-      return "Mật khẩu cần ít nhất 10 ký tự gồm chữ hoa, chữ thường, số và ký tự đặc biệt.";
+      return "Dùng cụm mật khẩu ít nhất 15 ký tự.";
     }
     return null;
   };
@@ -57,7 +53,7 @@ export default function RegisterPage() {
         form.email,
         form.password,
       );
-      setSuccess("Đã tạo tài khoản. Đang chuyển đến đăng nhập…");
+      setSuccess("Đã tiếp nhận đăng ký. Đang chuyển đến đăng nhập…");
       setTimeout(() => navigate("/login", { state }), 1800);
     } catch (err) {
       const msg =
@@ -146,7 +142,7 @@ export default function RegisterPage() {
               Mật khẩu
             </label>
             <input
-              type="password"
+              type="password" autoComplete="new-password"
               name="password"
               value={form.password}
               onChange={handleChange}
@@ -160,7 +156,7 @@ export default function RegisterPage() {
               Xác nhận mật khẩu
             </label>
             <input
-              type="password"
+              type="password" autoComplete="new-password"
               name="confirmPassword"
               value={form.confirmPassword}
               onChange={handleChange}

@@ -23,6 +23,7 @@ Object.assign(process.env, {
 });
 for (const name of ["ADMIN_SEED_PASSWORD", "PAYOS_CLIENT_ID", "PAYOS_API_KEY", "PAYOS_CHECKSUM_KEY"])
   process.env[name] = local[name] || "";
-if (process.env.ADMIN_SEED_PASSWORD.length < 14)
+for (const [name,value] of Object.entries(local)) if(/^(ADMIN_TOTP_\d+|SMTP_(HOST|USER|PASSWORD|FROM))$/.test(name)) process.env[name]=value;
+if (process.env.ADMIN_SEED_PASSWORD && process.env.ADMIN_SEED_PASSWORD.length < 15)
   throw new Error("Set a strong ADMIN_SEED_PASSWORD before starting the public server");
 await import("./server.js");

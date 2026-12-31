@@ -26,6 +26,7 @@ export default function AccountPage() {
       <main className="wrap max-w-3xl">
         <h1 className="heading">Tài khoản</h1>
         <div className="flex gap-4 cap mb-6 flex-wrap">
+          <Link to="/security">Bảo mật</Link>
           <Link to="/orders">Đơn hàng</Link>
           <Link to="/inbox">Hỗ trợ</Link>
           <button onClick={auth.logout}>Đăng xuất</button>

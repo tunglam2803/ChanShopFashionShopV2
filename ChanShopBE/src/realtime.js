@@ -1,18 +1,20 @@
 import { Server } from "socket.io";
-import jwt from "jsonwebtoken";
+import { verify } from "./security.js";
 import { config } from "./config.js";
-import { createMessage, getOrCreateConversation, markConversationRead } from "./services/inboxService.js";
-
-const verifySocketUser = (token) => {
-  if (!token) throw new Error("Yêu cầu token xác thực.");
-  return jwt.verify(token, config.jwt.signingKey, {
-    issuer: config.jwt.issuer,
-    audience: config.jwt.audience,
-  });
-};
+import {
+  createMessage,
+  getOrCreateConversation,
+  markConversationRead,
+} from "./services/inboxService.js";
 
 export const createRealtimeServer = (httpServer) => {
   const io = new Server(httpServer, {
+    maxHttpBufferSize: 65536,
+    allowRequest: (req, cb) =>
+      cb(
+        null,
+        !req.headers.origin || req.headers.origin === config.frontendUrl,
+      ),
     cors: {
       origin: config.frontendUrl,
       methods: ["GET", "POST"],
@@ -20,9 +22,9 @@ export const createRealtimeServer = (httpServer) => {
     },
   });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
-      socket.user = verifySocketUser(socket.handshake.auth?.token);
+      socket.user = await verify(socket.handshake.auth?.token);
       next();
     } catch {
       next(new Error("Token xác thực không hợp lệ."));
@@ -31,6 +33,28 @@ export const createRealtimeServer = (httpServer) => {
 
   io.on("connection", (socket) => {
     const user = socket.user;
+    const check = () => verify(socket.handshake.auth.token);
+    const timer = setInterval(
+      () => check().catch(() => socket.disconnect(true)),
+      15000,
+    );
+    socket.once("disconnect", () => clearInterval(timer));
+    let minute = 0,
+      count = 0;
+    socket.use(async (_, next) => {
+      const now = Math.floor(Date.now() / 60000);
+      if (now !== minute) {
+        minute = now;
+        count = 0;
+      }
+      if (++count > 90) return socket.disconnect(true);
+      try {
+        await check();
+        next();
+      } catch {
+        socket.disconnect(true);
+      }
+    });
     socket.join(`user:${user.sub}`);
     if (user.role === "Admin") socket.join("admins");
 
@@ -55,7 +79,7 @@ export const createRealtimeServer = (httpServer) => {
         }
         acknowledge?.({ ok: true, message });
       } catch (error) {
-        acknowledge?.({ ok: false, message: error.message });
+        acknowledge?.({ ok: false, message: "Không thể xử lý tin nhắn." });
       }
     });
 
@@ -64,7 +88,7 @@ export const createRealtimeServer = (httpServer) => {
         await markConversationRead(Number(payload?.conversationId), user);
         acknowledge?.({ ok: true });
       } catch (error) {
-        acknowledge?.({ ok: false, message: error.message });
+        acknowledge?.({ ok: false, message: "Không thể xử lý tin nhắn." });
       }
     });
   });

@@ -19,7 +19,7 @@ export default function AdminLoginPage() {
 
       const role = session()?.role;
       if (role !== "Admin") {
-        localStorage.removeItem("access_token");
+        await authService.logout(null, false);
         setError(`Tài khoản không có quyền Admin. Role hiện tại: "${role}"`);
         return;
       }
@@ -68,7 +68,7 @@ export default function AdminLoginPage() {
               Mật khẩu
             </label>
             <input
-              type="password"
+              type="password" autoComplete="current-password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               className="w-full px-3 py-2 text-sm border border-control focus:border-primary outline-none transition-colors"

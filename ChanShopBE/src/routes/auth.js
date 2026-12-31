@@ -1,45 +1,25 @@
 import { Router } from "express";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import rateLimit from "express-rate-limit";
+import account from "./account.js";
+import {
+  issue,
+  logout,
+  rotate,
+  strong,
+  hash,
+  matches,
+  query,
+  otpStep,
+  random,
+} from "../security.js";
 import { sql } from "../db.js";
-import { config } from "../config.js";
+
 import { getPool } from "../db.js";
 import { asyncHandler } from "../middleware/errors.js";
 import { authenticate, getUserId } from "../middleware/auth.js";
 
 const router = Router();
-const authLimiter = rateLimit({
-  windowMs: 60_000,
-  limit: 5,
-  standardHeaders: "draft-7",
-  legacyHeaders: false,
-});
-
-const isStrongPassword = (password) =>
-  typeof password === "string" &&
-  password.length >= 10 &&
-  /[a-z]/.test(password) &&
-  /[A-Z]/.test(password) &&
-  /\d/.test(password) &&
-  /[^a-zA-Z0-9]/.test(password);
-
-const createToken = (user) =>
-  jwt.sign(
-    {
-      sub: String(user.Id),
-      name: user.Username,
-      role: user.RoleName ?? "User",
-    },
-    config.jwt.signingKey,
-    {
-      issuer: config.jwt.issuer,
-      audience: config.jwt.audience,
-      expiresIn: "30m",
-      jwtid: crypto.randomUUID(),
-    },
-  );
-
+router.use(account);
+const dummy = hash(random());
 router.post(
   "/register",
   asyncHandler(async (req, res) => {
@@ -57,71 +37,97 @@ router.post(
       return res
         .status(400)
         .json({ message: "Thông tin tài khoản không hợp lệ." });
-    if (!isStrongPassword(password)) {
+    if (!strong(password)) {
       return res.status(400).json({
-        message:
-          "Mật khẩu tối thiểu 10 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.",
+        message: "Dùng cụm mật khẩu ít nhất 15 ký tự, tránh mẫu phổ biến.",
       });
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)) {
       return res.status(400).json({ message: "Email không hợp lệ." });
     }
 
     const database = await getPool();
-    const existing = await database
-      .request()
-      .input("username", sql.NVarChar, username)
-      .input("email", sql.NVarChar, email)
-      .query(
-        "SELECT TOP 1 Id FROM Users WHERE Username = @username OR Email = @email",
-      );
-
-    if (existing.recordset.length > 0) {
-      return res
-        .status(409)
-        .json({ message: "Tên đăng nhập hoặc email đã tồn tại." });
-    }
-
     await database
       .request()
       .input("username", sql.NVarChar, username)
       .input("email", sql.NVarChar, email)
-      .input("passwordHash", sql.NVarChar, await bcrypt.hash(password, 12))
+      .input("passwordHash", sql.NVarChar, await hash(password))
       .input("phone", sql.NVarChar, phone)
       .input("roleId", sql.Int, 2)
       .query(
-        "INSERT INTO Users (Username, Email, PasswordHash, RoleId, Phone, TokenExpires) VALUES (@username, @email, @passwordHash, @roleId, @phone, DATEADD(year, 1, SYSUTCDATETIME()))",
+        "SET XACT_ABORT ON; BEGIN TRANSACTION; IF NOT EXISTS(SELECT 1 FROM Users WITH(UPDLOCK,HOLDLOCK) WHERE Username IN (@username,@email) OR Email IN (@username,@email)) INSERT INTO Users (Username, Email, PasswordHash, RoleId, Phone, TokenExpires) VALUES (@username, @email, @passwordHash, @roleId, @phone, DATEADD(year, 1, SYSUTCDATETIME())); COMMIT TRANSACTION;",
       );
 
-    res.json({ message: "Đăng ký thành công!" });
+    res.json({
+      message: "Đã tiếp nhận đăng ký. Hãy đăng nhập hoặc khôi phục mật khẩu.",
+    });
   }),
 );
 
 router.post(
   "/login",
-  authLimiter,
+
   asyncHandler(async (req, res) => {
     const username = String(req.body?.username ?? "").trim();
+    if (!username || username.length > 255) return res.sendStatus(400);
     const password = String(req.body?.password ?? "");
     const database = await getPool();
     const result = await database
       .request()
       .input("login", sql.NVarChar, username)
       .query(
-        `SELECT TOP 1 u.Id, u.Username, u.PasswordHash, r.Name AS RoleName
+        `SELECT TOP 1 u.Id, u.Username, u.PasswordHash,u.SecurityVersion,CASE WHEN LockedUntil>SYSUTCDATETIME() THEN 1 ELSE 0 END AS Locked, r.Name AS RoleName
          FROM Users u
          JOIN Roles r ON r.Id = u.RoleId
          WHERE u.Username = @login OR u.Email = @login`,
       );
     const user = result.recordset[0];
 
-    if (!user || !(await bcrypt.compare(password, user.PasswordHash))) {
+    const valid = await matches(password, user?.PasswordHash ?? (await dummy));
+    const denied = () =>
+      res
+        .status(401)
+        .json({
+          message:
+            "Thông tin đăng nhập không hợp lệ hoặc tài khoản đang tạm khóa.",
+        });
+    if (user) res.locals.actor = user.Id;
+    if (user?.Locked) return denied();
+    const admin = user?.RoleName === "Admin";
+    if (valid && admin && !req.body.otp) {
+      res.locals.challenge=true;
       return res
         .status(401)
-        .json({ message: "Tài khoản hoặc mật khẩu không chính xác." });
+        .json({ mfa: true, message: "Cần mã xác thực Admin." });
     }
-
-    res.json({ Token: createToken(user) });
+    const step = admin ? otpStep(user.Id, String(req.body?.otp || "")) : null;
+    if (!valid || (admin && step === null)) {
+      if (user) {
+        const [row] = await query(
+          { uid: user.Id },
+          `
+          UPDATE Users SET LockedUntil=CASE WHEN Failures>=4 THEN DATEADD(minute,10,SYSUTCDATETIME()) END,
+          Failures=CASE WHEN Failures>=4 THEN 0 ELSE Failures+1 END
+          OUTPUT inserted.LockedUntil WHERE Id=@uid AND (LockedUntil IS NULL OR LockedUntil<=SYSUTCDATETIME())`,
+        );
+        if (row?.LockedUntil) res.locals.locked = true;
+      }
+      return denied();
+    }
+    const pw =
+      user.PasswordHash.startsWith("$2") && Buffer.byteLength(password) <= 72
+        ? await hash(password)
+        : user.PasswordHash;
+    const rows = await query(
+      { uid: user.Id, pw, v: user.SecurityVersion, step: step ?? 0 },
+      `
+      UPDATE Users SET Failures=0,LockedUntil=NULL,PasswordHash=@pw,LastOtp=@step
+      OUTPUT inserted.Id WHERE Id=@uid AND SecurityVersion=@v
+      AND (LockedUntil IS NULL OR LockedUntil<=SYSUTCDATETIME())
+      AND (@step=0 OR LastOtp IS NULL OR LastOtp<@step)`,
+    );
+    if (!rows.length) return denied();
+    await issue(res, user);
   }),
 );
 
@@ -134,7 +140,7 @@ router.get(
       .request()
       .input("id", sql.Int, getUserId(req))
       .query(
-        `SELECT u.Username, u.Email, u.Phone, u.Address, u.FullName, r.Name AS Role
+        `SELECT u.Username, u.EmailVerified, u.Email, u.Phone, u.Address, u.FullName, r.Name AS Role
          FROM Users u JOIN Roles r ON r.Id = u.RoleId
          WHERE u.Id = @id`,
       );
@@ -146,33 +152,18 @@ router.get(
   }),
 );
 
-router.post(
-  "/refresh-token",
-  asyncHandler(async (req, res) => {
-    const refreshToken = req.cookies?.refreshToken;
-    const database = await getPool();
-    const result = await database
-      .request()
-      .input("refreshToken", sql.NVarChar, refreshToken ?? "")
-      .query(
-        `SELECT TOP 1 u.Id, u.Username, r.Name AS RoleName
-         FROM Users u JOIN Roles r ON r.Id = u.RoleId
-         WHERE u.RefreshToken = @refreshToken AND u.TokenExpires > SYSUTCDATETIME()`,
-      );
-    const user = result.recordset[0];
-    if (!user) {
-      return res
-        .status(401)
-        .json({ message: "Token hết hạn hoặc không hợp lệ." });
-    }
-    res.json({ Token: createToken(user) });
-  }),
-);
-
+router.post("/refresh-token", rotate);
+router.post("/logout", authenticate, logout);
 router.put(
   "/profile",
   authenticate,
   asyncHandler(async (req, res) => {
+    if (
+      Object.keys(req.body ?? {}).some(
+        (k) => !["fullName", "address", "phone"].includes(k),
+      )
+    )
+      return res.sendStatus(400);
     const { fullName, phone, address } = req.body ?? {};
     if (
       ![fullName, phone, address].every(

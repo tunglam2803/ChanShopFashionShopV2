@@ -1,3 +1,4 @@
+import api from "../api/axiosClient";
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Send, X } from "lucide-react";
 import { resolveAssetUrl } from "../utils/assetUrl";
@@ -100,8 +101,8 @@ export default function ChatPanel({
                       </p>
                     )}
                     {message.imageUrl && (
-                      <img
-                        src={resolveAssetUrl(message.imageUrl)}
+                      <MessageImage
+                        path={message.imageUrl}
                         alt="Ảnh trong tin nhắn"
                         className="mb-2 max-h-72 w-full rounded object-cover"
                       />
@@ -175,4 +176,18 @@ export default function ChatPanel({
       </form>
     </div>
   );
+}
+
+function MessageImage({path,...props}){
+ const [url,set]=useState("");
+ useEffect(()=>{
+   if(!/^\/api\/inbox\/files\/\d+-[\da-f-]{36}\.webp$/.test(path)) return;
+   let href,closed=false;
+   api.get(path.slice(4),{responseType:"blob"}).then(blob=>{
+     if(!closed){href=URL.createObjectURL(blob);set(href);}
+   }).catch(()=>{});
+   return ()=>{closed=true;if(href)URL.revokeObjectURL(href);};
+ },[path]);
+ const src=path.startsWith("/images/")?resolveAssetUrl(path):url;
+ return src?<img {...props} src={src}/>:null;
 }

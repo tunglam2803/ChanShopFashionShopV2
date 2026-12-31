@@ -1,5 +1,16 @@
 lamlaoleu.id.vn {
     encode gzip
+    tls {
+        protocols tls1.2 tls1.3
+    }
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' wss:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+        # Strict-Transport-Security "max-age=86400"
+    }
     @backend path /api /api/* /socket.io /socket.io/* /images/* /health
     handle @backend {
         reverse_proxy 127.0.0.1:49266

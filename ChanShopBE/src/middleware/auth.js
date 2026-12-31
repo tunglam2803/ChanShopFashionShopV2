@@ -1,17 +1,12 @@
-import jwt from "jsonwebtoken";
-import { config } from "../config.js";
-
-export const authenticate = (req, res, next) => {
+import { verify } from "../security.js";
+export const authenticate = async (req, res, next) => {
   const authorization = req.get("authorization");
   if (!authorization?.startsWith("Bearer ")) {
     return res.status(401).json({ message: "Yêu cầu token xác thực." });
   }
 
   try {
-    const payload = jwt.verify(authorization.slice(7), config.jwt.signingKey, {
-      issuer: config.jwt.issuer,
-      audience: config.jwt.audience,
-    });
+    const payload = await verify(authorization.slice(7));
     req.user = payload;
     next();
   } catch {
@@ -19,12 +14,14 @@ export const authenticate = (req, res, next) => {
   }
 };
 
-export const authorizeRoles = (...roles) => (req, res, next) => {
-  if (!req.user || !roles.includes(req.user.role)) {
-    return res.status(403).json({ message: "Bạn không có quyền truy cập." });
-  }
-  next();
-};
+export const authorizeRoles =
+  (...roles) =>
+  (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ message: "Bạn không có quyền truy cập." });
+    }
+    next();
+  };
 
 export const getUserId = (req) => {
   const userId = Number(req.user?.sub);

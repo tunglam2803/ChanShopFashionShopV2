@@ -11,7 +11,12 @@ const socketUrl = apiBaseUrl.startsWith("http")
 
 import { session } from "../services/shop";
 export const useInbox = ({ admin = false } = {}) => {
-  const token = localStorage.getItem("access_token");
+  const [token,setToken]=useState(()=>sessionStorage.getItem("access_token"));
+  useEffect(()=>{
+    const update=()=>setToken(sessionStorage.getItem("access_token"));
+    window.addEventListener("session-refreshed",update);
+    return ()=>window.removeEventListener("session-refreshed",update);
+  },[]);
   const authorized = Boolean(token && session()?.role === (admin ? "Admin" : "User"));
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);

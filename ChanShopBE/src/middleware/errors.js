@@ -18,9 +18,27 @@ export const errorHandler = (error, req, res, next) => {
     return next(error);
   }
 
-  if (!error.status || error.status>=500) console.error(error);
-  const status = error.status ?? 500;
-  res.status(status).json({
-    message: status === 500 ? "Lỗi máy chủ nội bộ." : error.message,
-  });
+  const status =
+    error.code === "LIMIT_FILE_SIZE"
+      ? 413
+      : error.name === "MulterError"
+        ? 400
+        : error.status >= 400 && error.status <= 599
+          ? error.status
+          : 500;
+  const correlationId = res.get("X-Correlation-Id");
+  if (status >= 500) console.error("request_failed", correlationId);
+  res
+    .status(status)
+    .json({
+      correlationId,
+      message:
+        error instanceof HttpError && status < 500
+          ? error.message
+          : status === 413
+            ? "Dữ liệu quá lớn."
+            : status >= 500
+              ? "Không thể xử lý yêu cầu."
+              : "Yêu cầu không hợp lệ.",
+    });
 };

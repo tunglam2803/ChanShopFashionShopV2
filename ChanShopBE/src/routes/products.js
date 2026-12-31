@@ -1,9 +1,5 @@
 import { Router } from "express";
-import { randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { mkdir } from "node:fs/promises";
-import { extname } from "node:path";
-import { pipeline } from "node:stream/promises";
+import {saveImage} from "../middleware/images.js";
 import multer from "multer";
 import { sql } from "../db.js";
 import { getPool } from "../db.js";
@@ -13,7 +9,7 @@ import { authenticate, authorizeRoles, getUserId } from "../middleware/auth.js";
 const router = Router();
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { files:1,parts:2,fields:0,fileSize: 5 * 1024 * 1024 },
 });
 
 const mapProduct = (row) => ({
@@ -164,37 +160,7 @@ router.post(
   authenticate,
   authorizeRoles("Admin"),
   upload.single("file"),
-  asyncHandler(async (req, res) => {
-    const file = req.file;
-    if (!file) {
-      return res.status(400).json({ Message: "File ảnh không hợp lệ" });
-    }
-    const extension = extname(file.originalname).toLowerCase();
-    const allowedExtensions = new Set([".jpg", ".jpeg", ".png", ".webp"]);
-    const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-    if (
-      !allowedExtensions.has(extension) ||
-      !allowedMimeTypes.has(file.mimetype)
-    ) {
-      return res
-        .status(400)
-        .json({ Message: "Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP" });
-    }
-    if (!isAllowedImageSignature(file.buffer)) {
-      return res
-        .status(400)
-        .json({ Message: "Nội dung file không phải ảnh hợp lệ" });
-    }
-
-    const fileName = `${randomUUID()}${extension}`;
-    const imageDirectory = new URL("../../wwwroot/images/", import.meta.url);
-    await mkdir(imageDirectory, { recursive: true });
-    await pipeline(
-      (await import("node:stream")).Readable.from(file.buffer),
-      createWriteStream(new URL(fileName, imageDirectory)),
-    );
-    res.json({ Success: true, ImageUrl: `/images/${fileName}` });
-  }),
+  saveImage(false),
 );
 
 router.get("/:id/reviews", async (req, res) => {
@@ -277,14 +243,6 @@ router.get(
   }),
 );
 
-const isAllowedImageSignature = (buffer) =>
-  (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
-  (buffer[0] === 0x89 &&
-    buffer[1] === 0x50 &&
-    buffer[2] === 0x4e &&
-    buffer[3] === 0x47) ||
-  (buffer.length >= 12 &&
-    buffer.toString("ascii", 0, 4) === "RIFF" &&
-    buffer.toString("ascii", 8, 12) === "WEBP");
+
 
 export default router;

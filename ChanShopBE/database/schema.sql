@@ -214,3 +214,26 @@ BEGIN
   );
   CREATE INDEX IX_PayOSOrders_NextQueryAt ON dbo.PayOSOrders(NextQueryAt);
 END;
+
+IF COL_LENGTH('dbo.Users','SecurityVersion') IS NULL
+ ALTER TABLE dbo.Users ADD SecurityVersion int NOT NULL DEFAULT 0,
+ EmailVerified bit NOT NULL DEFAULT 0, LastOtp bigint NULL,
+ Failures int NOT NULL DEFAULT 0, LockedUntil datetime2 NULL;
+IF OBJECT_ID('dbo.AuthSessions') IS NULL
+ CREATE TABLE dbo.AuthSessions(
+ Sid varchar(36) PRIMARY KEY, UserId int NOT NULL REFERENCES Users(Id),
+ Version int NOT NULL, RoleName nvarchar(100) NOT NULL,
+ RefreshHash char(64) NOT NULL, CsrfHash char(64) NOT NULL,
+ UntilUtc datetime2 NOT NULL, Revoked bit NOT NULL DEFAULT 0);
+IF OBJECT_ID('dbo.AccountCodes') IS NULL
+ CREATE TABLE dbo.AccountCodes(
+ UserId int REFERENCES Users(Id), Purpose varchar(10), Digest char(64) NOT NULL,
+ Version int NOT NULL, UntilUtc datetime2 NOT NULL, PRIMARY KEY(UserId,Purpose));
+IF OBJECT_ID('dbo.SecurityEvents') IS NULL
+BEGIN
+ CREATE TABLE dbo.SecurityEvents(
+ EventId bigint IDENTITY PRIMARY KEY, AtUtc datetime2 DEFAULT SYSUTCDATETIME(),
+ UserId int, Action varchar(120), ResourceId int, Result int,
+ CorrelationId varchar(36), Severity varchar(10), IpTag varchar(16));
+ CREATE INDEX IX_EventTime ON dbo.SecurityEvents(AtUtc DESC);
+END;

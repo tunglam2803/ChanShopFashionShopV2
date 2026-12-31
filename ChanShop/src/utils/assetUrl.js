@@ -8,6 +8,7 @@ const apiOrigin =
 
 export const resolveAssetUrl = (url) => {
   if (!url) return "";
-  if (/^https?:\/\//i.test(url)) return url;
+  if (/^https:\/\//i.test(url)) return url;
+  if (/^http:\/\//i.test(url)) return window.location.protocol === "http:" ? url : "";
   return `${apiOrigin}${url.startsWith("/") ? url : `/${url}`}`;
 };

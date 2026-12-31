@@ -1,12 +1,14 @@
+process.env.SHOP_LOCAL_TEST="0";
+process.env.NODE_ENV="test";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-process.env.JWT_SIGNING_KEY ??= "test-signing-key-that-is-long-enough-for-validation-and-has-more-than-64-bytes";
+process.env.JWT_SIGNING_KEY=crypto.randomUUID()+crypto.randomUUID();
 
 const { createApp } = await import("../src/app.js");
 
 test("health endpoint reports that the API is available", async () => {
-  const server = createApp().listen(0);
+  const server = createApp().listen(0,"127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
 
   try {
@@ -23,7 +25,7 @@ test("health endpoint reports that the API is available", async () => {
 });
 
 test("unknown API routes return a JSON 404 response", async () => {
-  const server = createApp().listen(0);
+  const server = createApp().listen(0,"127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
 
   try {
@@ -38,7 +40,7 @@ test("unknown API routes return a JSON 404 response", async () => {
     });
 
     test("inbox endpoints require authentication", async () => {
-      const server = createApp().listen(0);
+      const server = createApp().listen(0,"127.0.0.1");
       await new Promise((resolve) => server.once("listening", resolve));
 
       try {

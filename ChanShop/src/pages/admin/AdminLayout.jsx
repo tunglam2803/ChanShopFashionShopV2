@@ -1,10 +1,11 @@
+import auth from "../../services/authService";
 import ThemeToggle from "../../components/ThemeToggle";
 import { session } from "../../services/shop";
 import {
   Navigate,
   Link,
   useLocation,
-  useNavigate,
+
   Outlet,
 } from "react-router-dom";
 import {
@@ -12,22 +13,22 @@ import {
   Package,
   ShoppingBag,
   LogOut,
-  MessageCircle,
+  Shield, MessageCircle,
 } from "lucide-react";
 
 export default function AdminLayout() {
-  const navigate = useNavigate();
+
   const location = useLocation();
 
   if (session()?.role !== "Admin")
     return <Navigate to="/admin/login" replace />;
 
   const handleLogout = () => {
-    localStorage.removeItem("access_token");
-    navigate("/admin/login");
+    auth.logout("/admin/login");
   };
 
   const navItems = [
+    {path:"/admin/security",label:"Nhật ký bảo mật",icon:Shield},
     { path: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { path: "/admin/products", label: "Sản phẩm", icon: Package },
     { path: "/admin/orders", label: "Đơn hàng", icon: ShoppingBag },

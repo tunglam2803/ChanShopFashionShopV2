@@ -25,3 +25,5 @@ coverage/
 .idea/
 ChanShopBE/wwwroot/
 ChanShopBE/database/icondenim.json
+
+ChanShopBE/private/

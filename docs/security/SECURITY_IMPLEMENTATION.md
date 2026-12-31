@@ -1,0 +1,22 @@
+# Cơ chế và vị trí mã
+
+Đường dẫn backend tính từ ChanShopBE/src, frontend từ ChanShop/src. Mã T dẫn tới [kiểm thử](SECURITY_TESTING.md).
+
+## Danh tính
+
+- routes/auth.js, security.js và pages/RegisterPage.jsx dùng 15 điểm mã Unicode sau NFC và bỏ khoảng trắng đầu cuối khi đo, tối đa 512 đơn vị UTF-16. Không ép phối hợp ký tự. Bộ lọc cục bộ chặn mẫu lặp và một số mật khẩu thông dụng, chưa đối chiếu kho mật khẩu lộ quy mô lớn. Không chuyển mật khẩu ra dịch vụ khác. Argon2id dùng salt tự sinh của thư viện. bcrypt hợp lệ tối đa 72 byte được nâng khi đăng nhập. Chuỗi cũ dài hơn cần đổi qua trang bảo mật để tránh cố định phần hậu tố bcrypt không xác minh. Xem T08, T22.
+- Đăng ký luôn ghi RoleId 2, kiểm tra trùng trong giao dịch có khóa và trả cùng thông báo khi trùng. Năm lần sai liên tiếp khóa mười phút theo tài khoản. Sau hạn có thể đăng nhập lại. Mã TOTP Admin dùng otpauth, sáu chữ số, 30 giây, dung sai một bước. UPDATE chỉ nhận bước mới hơn LastOtp. Mỗi Admin có khóa riêng trong môi trường. Xem quy trình cấp, khôi phục và kiểm tra trước chuyển đổi trong DEPLOYMENT_SECURITY.
+- routes/account.js, pages/SecurityPage.jsx dùng SMTP TLS cổng 465. Người đã đăng nhập gửi mã xác minh, nhập mã tại /security. Quên mật khẩu chỉ gửi đến địa chỉ duy nhất đã xác minh. Mã ngẫu nhiên 32 byte, lưu SHA-256 trong AccountCodes, một mã mỗi mục đích, hạn 15 phút. Câu UPDATE có điều kiện EmailVerified hoặc SecurityVersion làm mã mất hiệu lực sau sử dụng. Đổi mật khẩu yêu cầu mật khẩu hiện tại. Đổi và reset tăng SecurityVersion. Mã cũ không mở được phiên mới. T06, T09.
+
+## Phiên, phân quyền và giao tiếp
+
+- middleware/auth.js và security.js giới hạn HS256, issuer, audience, exp, Sid và quyền hiện hành. Refresh 8 giờ tuyệt đối, cookie Strict, HttpOnly, Secure trên production, giới hạn Path /api/Auth/refresh-token. SQL lưu digest và đổi digest trong một UPDATE. Token cũ kèm CSRF đúng làm thu hồi phiên. Thiếu Origin hợp lệ hoặc CSRF bị từ chối. Logout thu hồi Sid, xóa cookie. T05, T06, T20.
+- api/axiosClient.js, hooks/useInbox.js, services/shop.js và services/authService.js dùng access token 15 phút trong sessionStorage, làm mới khi tab hiển thị và thử lại một lần khi gặp 401. React chỉ hỗ trợ điều hướng. routes/admin.js kiểm tra Admin tại router, services/orders.js và services/inboxService.js lọc chủ sở hữu. Profile chỉ cho fullName, phone, address. Không cấp API tự sửa quyền. T01–04.
+- middleware/guard.js giới hạn theo IP từng nhóm endpoint mỗi phút. LIMIT_LOGIN, REGISTER, FORGOT, SEND, VERIFY, REFRESH, UPLOAD, SEARCH, ORDERS, CHECKOUT, PAYMENTS, ADMIN, API đều dùng tiền tố LIMIT_. Mặc định xem mảng policies. TOTP dùng chung giới hạn đăng nhập. Bộ đếm nằm trong tiến trình. Chỉ tin proxy loopback ở production. JSON 256 KiB, form 64 KiB, ảnh 5 MiB, Socket 64 KiB. T07, T11.
+- app.js, middleware/errors.js và guard.js đặt no-store cho API, chặn Origin khác, CSP, mã tra cứu ngẫu nhiên. Lỗi bất ngờ trả thông báo chung. Console ghi mã tra cứu. Trang SPA do Caddy phục vụ cần header riêng. Chuyển script chủ đề sang public/theme.js. CSP vẫn cho inline style do component dùng style động. T18, T19.
+
+## Dữ liệu thương mại và ảnh
+
+- routes/products.js tham số hóa CHARINDEX và ID, sắp xếp bằng Map, giới hạn 100 sản phẩm/trang. routes/cart.js khóa khi thêm giỏ, routes/admin.js yêu cầu previousStock. services/orders.js kiểm tra 1–99 mỗi sản phẩm, kích thước, khóa RequestKey theo user, trừ kho nguyên tử, dùng giá OUTPUT và rollback khi khác giá. Đơn thanh toán có mã riêng. services/momo.js, payos.js và paymentMethods.js xác thực thông báo, đối chiếu tiền, mã, trạng thái và khóa giao dịch trùng. payOS yêu cầu VND, MoMo dùng số tiền VND theo luồng tích hợp. T12–16.
+- middleware/images.js yêu cầu đuôi và MIME khớp bộ giải mã Sharp, tối đa 16 triệu pixel, mỗi cạnh 6000, tái mã hóa WebP và loại metadata. Tên UUID. Ảnh sản phẩm công khai, ảnh chat mới ở private, cần bản ghi Messages gắn hội thoại hợp lệ. ChatPanel dùng Axios tải blob có xác thực. Ảnh cũ cần xử lý riêng. T10–11, T22.
+- SecurityEvents nhận mẫu đường dẫn, phương thức, mã HTTP, UserId nếu có, ResourceId khi xác định được, thời gian UTC, IP qua HMAC thay đổi mỗi ngày, mức độ và CorrelationId. Không ghi nội dung request. Bảng AdminSecurity.jsx đọc /api/admin/security, 25 dòng/trang, cảnh báo từ 5 phản hồi 401 đăng nhập trong 15 phút. Bước hỏi mã TOTP được tách thành mfa.challenge và không tính là sai mật khẩu. Ghi sau phản hồi, đợi ghi khi dừng bình thường, có thể mất sự kiện nếu SQL hỏng. T17, T21.

@@ -1,3 +1,5 @@
+import AdminSecurity from "./pages/admin/AdminSecurity";
+import SecurityPage from "./pages/SecurityPage";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
@@ -46,6 +48,7 @@ function App() {
     <>
       <Toaster position="top-center" toastOptions={{ className: "shop-toast" }} />
       <Routes>
+        <Route path="/security" element={<SecurityPage/>}/>
         {/* ===== User Routes ===== */}
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
@@ -76,6 +79,7 @@ function App() {
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="/admin/dashboard" />} />
+          <Route path="security" element={<AdminSecurity/>}/>
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="products" element={<AdminProducts />} />
           <Route path="orders" element={<AdminOrders />} />

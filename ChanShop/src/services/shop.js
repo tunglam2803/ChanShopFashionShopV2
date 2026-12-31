@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 
 export function session() {
   try {
-    const data = localStorage.access_token
+    const data = sessionStorage.access_token
       .split(".")[1]
       .replace(/-/g, "+")
       .replace(/_/g, "/");

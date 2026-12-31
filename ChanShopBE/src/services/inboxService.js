@@ -121,7 +121,7 @@ export const createMessage = async ({ conversationId, sender, content, imageUrl 
   const image = imageUrl ? String(imageUrl).trim() : null;
   if (!text && !image) throw new HttpError(400, "Tin nhắn không được để trống.");
   if (text.length > 2000) throw new HttpError(400, "Tin nhắn không được vượt quá 2000 ký tự.");
-  if (image && !/^\/images\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(image)) {
+  if (image && !(image.startsWith("/api/inbox/files/"+sender.sub+"-") && /^\/api\/inbox\/files\/\d+-[a-f0-9-]{36}\.webp$/.test(image))) {
     throw new HttpError(400, "Đường dẫn ảnh không hợp lệ.");
   }
 

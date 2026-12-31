@@ -38,7 +38,7 @@ router.post(
     }
 
     const database = await getPool();
-    const product = await database.request().input("productId", sql.Int, productId).query("SELECT Id FROM Products WHERE Id = @productId");
+    const product = await database.request().input("productId", sql.Int, productId).query("SELECT Id FROM Products WHERE Archived=0 AND Id = @productId");
     if (product.recordset.length === 0) {
       return res.status(404).json({ message: "Sản phẩm không tồn tại." });
     }
@@ -48,7 +48,7 @@ router.post(
     try {
       const request = new sql.Request(transaction);
       request.input("userId", sql.Int, getUserId(req));
-      let cart = await request.query("SELECT TOP 1 Id FROM Carts WHERE UserId = @userId");
+      let cart = await request.query("SELECT TOP 1 Id FROM Carts WITH(UPDLOCK,HOLDLOCK) WHERE UserId = @userId");
       let cartId;
       if (cart.recordset.length === 0) {
         const created = await request.query("INSERT INTO Carts (UserId) OUTPUT INSERTED.Id VALUES (@userId)");
@@ -60,7 +60,7 @@ router.post(
       request.input("cartId", sql.Int, cartId);
       request.input("productId", sql.Int, productId);
       request.input("quantity", sql.Int, quantity);
-      const item = await request.query("SELECT TOP 1 Id, Quantity FROM CartItems WHERE CartId = @cartId AND ProductId = @productId");
+      const item = await request.query("SELECT TOP 1 Id, Quantity FROM CartItems WITH(UPDLOCK,HOLDLOCK) WHERE CartId = @cartId AND ProductId = @productId");
       if (item.recordset.length > 0) {
         if (item.recordset[0].Quantity > 99 - quantity) {
           await transaction.rollback();
